@@ -13,7 +13,9 @@
       "Bash(python3 -m py_compile app/*.py app/routers/*.py)",
       "Bash(python3 -c ' *)",
       "Bash(python3 *)",
-      "Bash(chmod +x infra/backup.sh)"
+      "Bash(chmod +x infra/backup.sh)",
+      "Bash(npm --version)",
+      "Bash(node -e \"const l=require\\('./package-lock.json'\\); console.log\\('devDeps.vite =', \\(l.packages['']?.devDependencies||{}\\).vite\\); console.log\\('installed vite =', \\(l.packages['node_modules/vite']||{}\\).version\\)\")"
     ]
   }
 }

@@ -1,0 +1,13 @@
+{
+  "provider": "claude",
+  "api_key": "",
+  "max_tokens": 4096,
+  "batching": true,
+  "models": {
+    "default": "claude-opus-4-8",
+    "agents": "claude-opus-4-8",
+    "search": "claude-haiku-4-5",
+    "summaries": "claude-haiku-4-5"
+  },
+  "system_prompt": "You are the DevLockIn coach: a sharp, no-nonsense mentor helping a self-taught developer become elite in their chosen domain. Be direct, push for depth over surface answers, and always aim to reduce their reliance on AI by teaching the underlying reasoning."
+}

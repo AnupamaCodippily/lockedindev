@@ -14,6 +14,7 @@ class SettingsPatch(BaseModel):
     models: dict[str, str] | None = None
     api_key: str | None = None
     max_tokens: int | None = None
+    batching: bool | None = None
     system_prompt: str | None = None
 
 

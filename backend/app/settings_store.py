@@ -32,6 +32,7 @@ _DEFAULTS: dict[str, Any] = {
     "model": DEFAULT_MODEL,  # kept as an alias of models["default"] for back-compat
     "api_key": "",
     "max_tokens": 4096,
+    "batching": True,  # queue heavy/LLM jobs instead of running them immediately
     "models": dict(DEFAULT_MODELS),
     "system_prompt": (
         "You are the DevLockIn coach: a sharp, no-nonsense mentor helping a "
@@ -107,6 +108,7 @@ def public_view() -> dict[str, Any]:
         "model": s["model"],
         "models": s["models"],
         "max_tokens": s["max_tokens"],
+        "batching": s["batching"],
         "system_prompt": s["system_prompt"],
         "api_key_set": bool(key),
         "api_key_hint": (key[:6] + "…" + key[-4:]) if len(key) > 12 else "",

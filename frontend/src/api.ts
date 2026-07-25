@@ -32,6 +32,7 @@ export interface SettingsView {
   model: string;
   models: Record<string, string>;
   max_tokens: number;
+  batching: boolean;
   system_prompt: string;
   api_key_set: boolean;
   api_key_hint: string;
@@ -43,6 +44,84 @@ export interface InboxMessage {
   content: string;
   read: boolean;
   created_at: string;
+}
+
+export interface Flashcard {
+  id: number;
+  front: string;
+  back: string;
+  tech: string;
+  source: string;
+  ease: number;
+  interval: number;
+  reps: number;
+  lapses: number;
+  due_at: string;
+  last_reviewed: string | null;
+}
+
+export interface FlashStats {
+  total_cards: number;
+  due: number;
+  total_reviews: number;
+  accuracy: number;
+  weaknesses: { tech: string; accuracy: number; reviews: number }[];
+  history: { date: string; count: number }[];
+  leeches: { id: number; front: string; lapses: number; tech: string }[];
+}
+
+export type Rating = "again" | "hard" | "good" | "easy";
+
+export interface Job {
+  id: number;
+  kind: string;
+  label: string;
+  status: "pending" | "running" | "done" | "error";
+  result: string;
+  error: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type JobKind = "summarize_interests" | "export_flashcards" | "export_quiz";
+
+export interface QuizSummary {
+  id: number;
+  title: string;
+  source: string;
+  question_count: number;
+  attempt_count: number;
+  best_pct: number | null;
+}
+
+export interface QuizQuestion {
+  id: number;
+  question: string;
+  options: string[];
+  answer_index: number;
+  explanation: string;
+}
+
+export interface QuizDetail {
+  id: number;
+  title: string;
+  questions: QuizQuestion[];
+}
+
+export interface AttemptResultItem {
+  question: string;
+  options: string[];
+  your_index: number | null;
+  correct_index: number;
+  correct: boolean;
+  explanation: string;
+}
+
+export interface AttemptResult {
+  score: number;
+  total: number;
+  cards_created: number;
+  results: AttemptResultItem[];
 }
 
 export interface Goal {
@@ -175,4 +254,48 @@ export const api = {
       "/inbox/generate",
       { method: "POST", body: JSON.stringify({ agent }) }
     ),
+
+  enqueueJob: (
+    kind: JobKind,
+    agent: AgentId,
+    messages: { role: string; content: string }[]
+  ) =>
+    req<{ job: Job; jobs: Job[] }>("/jobs", {
+      method: "POST",
+      body: JSON.stringify({ kind, agent, messages }),
+    }),
+  listJobs: () => req<{ jobs: Job[] }>("/jobs"),
+  runJobs: (ids: number[]) =>
+    req<{ jobs: Job[] }>("/jobs/run", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+  deleteJob: (id: number) =>
+    req<{ deleted: number }>(`/jobs/${id}`, { method: "DELETE" }),
+
+  listFlashcards: () => req<{ cards: Flashcard[] }>("/flashcards"),
+  dueFlashcards: () => req<{ cards: Flashcard[] }>("/flashcards/due"),
+  flashStats: () => req<FlashStats>("/flashcards/stats"),
+  createFlashcard: (card: { front: string; back: string; tech?: string }) =>
+    req<{ card: Flashcard }>("/flashcards", {
+      method: "POST",
+      body: JSON.stringify(card),
+    }),
+  reviewFlashcard: (id: number, rating: Rating) =>
+    req<{ card: Flashcard }>(`/flashcards/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ rating }),
+    }),
+  deleteFlashcard: (id: number) =>
+    req<{ deleted: number }>(`/flashcards/${id}`, { method: "DELETE" }),
+
+  listQuizzes: () => req<{ quizzes: QuizSummary[] }>("/quizzes"),
+  getQuiz: (id: number) => req<QuizDetail>(`/quizzes/${id}`),
+  attemptQuiz: (id: number, answers: (number | null)[]) =>
+    req<AttemptResult>(`/quizzes/${id}/attempt`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  deleteQuiz: (id: number) =>
+    req<{ deleted: number }>(`/quizzes/${id}`, { method: "DELETE" }),
 };

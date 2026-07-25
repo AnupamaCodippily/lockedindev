@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AgentId, InboxMessage, api } from "../api";
+import { AgentId, InboxMessage, JobKind, api } from "../api";
 import Markdown from "../components/Markdown";
 
 interface Msg {
@@ -77,8 +77,37 @@ export default function Chat() {
   const [genBusy, setGenBusy] = useState(false);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const agentRef = useRef(agent);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  function flashToast(msg: string) {
+    setToast(msg);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 4500);
+  }
+
+  async function enqueue(kind: JobKind) {
+    if (messages.length === 0) {
+      flashToast("Nothing here to export yet.");
+      return;
+    }
+    try {
+      const res = await api.enqueueJob(
+        kind,
+        agent,
+        messages.map(({ role, content }) => ({ role, content }))
+      );
+      flashToast(
+        res.job.status === "done"
+          ? res.job.result || "Done."
+          : "Queued — run it from the Jobs page."
+      );
+    } catch (e) {
+      flashToast(String(e));
+    }
+  }
 
   useEffect(() => {
     agentRef.current = agent;
@@ -226,6 +255,33 @@ export default function Chat() {
             </div>
           </div>
           <div className="topbar-actions">
+            {(agent === "drake" || agent === "professor") && (
+              <button
+                className="ghost"
+                title="Export this conversation to flashcards"
+                onClick={() => enqueue("export_flashcards")}
+              >
+                → Flashcards
+              </button>
+            )}
+            {agent === "professor" && (
+              <button
+                className="ghost"
+                title="Export this conversation to a quiz"
+                onClick={() => enqueue("export_quiz")}
+              >
+                → Quiz
+              </button>
+            )}
+            {agent === "drake" && (
+              <button
+                className="icon"
+                title="Summarize this conversation into your interests"
+                onClick={() => enqueue("summarize_interests")}
+              >
+                💡
+              </button>
+            )}
             {current.proactive && (
               <button className="ghost" onClick={generate} disabled={genBusy}>
                 {genBusy
@@ -282,6 +338,7 @@ export default function Chat() {
           )}
         </div>
 
+        {toast && <div className="card success slack-error">{toast}</div>}
         {error && <div className="card error slack-error">{error}</div>}
 
         <div className="slack-composer">

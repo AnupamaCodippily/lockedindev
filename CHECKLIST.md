@@ -19,6 +19,7 @@ The minimum that makes this a real, runnable tool you open in the browser.
 - [x] Backend boots even with no DB / no embedding model (graceful degrade) so you're never blocked
 - [x] **Settings → Model Provider**: paste your Claude API key + pick a model, stored locally
 - [x] Per-role model selection (default / agents / search / summaries) — cheap Haiku for search
+- [x] Job Queue + batching toggle (on by default): heavy/LLM jobs queued and run on demand
 - [x] Chat assistant wired to your configured Claude model
 - [x] Postgres container + **named backup volume** via `docker-compose`
 - [x] `pgvector` extension enabled in DB init for embeddings
@@ -38,7 +39,10 @@ Turn it from "a chat box" into a system that remembers you and drives daily prac
 - [ ] Knowledge base browser (see what's ingested, per domain)
 - [ ] Retrieval-augmented chat (assistant cites your own uploaded sources)
 - [ ] Daily task + goal generator (code-review agent hands you today's objective)
-- [ ] Flashcards (spaced repetition) + quizzes
+- [x] Flashcards: spaced repetition (SM-2), review history, stats, weaknesses/leech tracking
+- [x] Quizzes: Professor `create_quiz` tool + take UI (score, per-answer feedback,
+      attempt history/best score); wrong answers auto-become flashcards
+- [x] Export chat → flashcards (Drake/Professor) / → quiz (Professor); Drake 💡 → interests
 - [ ] Built-in LeetCode-style problem runner with AI feedback (basic tier)
 - [x] Calendar (agenda view) for reminders, meetings, sync-ups, sessions
 - [x] Agents can act on the calendar (tool use): Coach & Professor schedule/list events

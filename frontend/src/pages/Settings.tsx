@@ -15,6 +15,7 @@ export default function Settings() {
   const [apiKey, setApiKey] = useState("");
   const [models, setModels] = useState<Record<string, string>>({});
   const [maxTokens, setMaxTokens] = useState(4096);
+  const [batching, setBatching] = useState(true);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +24,7 @@ export default function Settings() {
     setView(v);
     setModels(v.models);
     setMaxTokens(v.max_tokens);
+    setBatching(v.batching);
     setSystemPrompt(v.system_prompt);
   }
 
@@ -42,6 +44,7 @@ export default function Settings() {
         provider: "claude",
         models,
         max_tokens: maxTokens,
+        batching,
         system_prompt: systemPrompt,
       };
       if (apiKey.trim()) patch.api_key = apiKey.trim();
@@ -87,6 +90,18 @@ export default function Settings() {
           value={maxTokens}
           onChange={(e) => setMaxTokens(Number(e.target.value))}
         />
+
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={batching}
+            onChange={(e) => setBatching(e.target.checked)}
+          />
+          <span>
+            Batch heavy jobs
+            <span className="muted small"> — queue exports/summaries instead of running them instantly (control token spend from the Job Queue)</span>
+          </span>
+        </label>
       </div>
 
       <div className="card">

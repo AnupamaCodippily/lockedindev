@@ -139,6 +139,28 @@ def _extract_json_array(text: str) -> list:
         return []
 
 
+def _extract_json_object(text: str) -> dict:
+    fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.DOTALL)
+    raw = fenced.group(1) if fenced else None
+    if raw is None:
+        start, end = text.find("{"), text.rfind("}")
+        raw = text[start : end + 1] if start != -1 and end > start else "{}"
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def generate(prompt: str, *, system: str = "", model: str | None = None) -> str:
+    """One-shot text generation with an explicit model (used by jobs)."""
+    return chat(
+        [{"role": "user", "content": prompt}],
+        model=model or settings_store.model_for("summaries"),
+        system_override=system,
+    )
+
+
 def web_search_news(
     technology: str,
     *,

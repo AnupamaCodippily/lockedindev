@@ -112,6 +112,85 @@ def init() -> None:
                 );
                 """
             )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS flashcards (
+                    id            SERIAL PRIMARY KEY,
+                    front         TEXT NOT NULL,
+                    back          TEXT NOT NULL,
+                    tech          TEXT DEFAULT '',
+                    source        TEXT DEFAULT 'manual',
+                    ease          REAL DEFAULT 2.5,
+                    interval      INTEGER DEFAULT 0,
+                    reps          INTEGER DEFAULT 0,
+                    lapses        INTEGER DEFAULT 0,
+                    due_at        TIMESTAMPTZ DEFAULT now(),
+                    last_reviewed TIMESTAMPTZ,
+                    created_at    TIMESTAMPTZ DEFAULT now()
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS card_reviews (
+                    id           SERIAL PRIMARY KEY,
+                    card_id      INTEGER,
+                    rating       TEXT NOT NULL,
+                    correct      BOOLEAN DEFAULT false,
+                    tech         TEXT DEFAULT '',
+                    reviewed_at  TIMESTAMPTZ DEFAULT now()
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS quizzes (
+                    id          SERIAL PRIMARY KEY,
+                    title       TEXT NOT NULL,
+                    source      TEXT DEFAULT 'manual',
+                    created_at  TIMESTAMPTZ DEFAULT now()
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS quiz_questions (
+                    id           SERIAL PRIMARY KEY,
+                    quiz_id      INTEGER,
+                    question     TEXT NOT NULL,
+                    options      TEXT DEFAULT '[]',
+                    answer_index INTEGER DEFAULT 0,
+                    explanation  TEXT DEFAULT ''
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS quiz_attempts (
+                    id          SERIAL PRIMARY KEY,
+                    quiz_id     INTEGER,
+                    score       INTEGER DEFAULT 0,
+                    total       INTEGER DEFAULT 0,
+                    answers     TEXT DEFAULT '[]',
+                    created_at  TIMESTAMPTZ DEFAULT now()
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS jobs (
+                    id          SERIAL PRIMARY KEY,
+                    kind        TEXT NOT NULL,
+                    label       TEXT DEFAULT '',
+                    status      TEXT DEFAULT 'pending',
+                    payload     TEXT DEFAULT '{}',
+                    result      TEXT DEFAULT '',
+                    error       TEXT DEFAULT '',
+                    created_at  TIMESTAMPTZ DEFAULT now(),
+                    updated_at  TIMESTAMPTZ DEFAULT now()
+                );
+                """
+            )
             conn.commit()
         _status.update(available=True, error=None, initialized=True)
     except Exception as exc:  # pragma: no cover - db down

@@ -9,6 +9,9 @@ const links = [
   { to: "/calendar", label: "Calendar" },
   { to: "/feed", label: "Feed" },
   { to: "/growth", label: "Growth" },
+  { to: "/flashcards", label: "Flashcards" },
+  { to: "/quizzes", label: "Quizzes" },
+  { to: "/jobs", label: "Jobs" },
   { to: "/settings", label: "Settings" },
 ];
 

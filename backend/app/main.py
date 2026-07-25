@@ -7,7 +7,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import agents_gen, db
 from .config import FRONTEND_ORIGINS
-from .routers import calendar, chat, feed, goals, health, inbox, knowledge, settings
+from .routers import (
+    calendar,
+    chat,
+    feed,
+    flashcards,
+    goals,
+    health,
+    inbox,
+    jobs,
+    knowledge,
+    quizzes,
+    settings,
+)
 
 
 @asynccontextmanager
@@ -41,6 +53,9 @@ app.include_router(calendar.router)
 app.include_router(knowledge.router)
 app.include_router(feed.router)
 app.include_router(inbox.router)
+app.include_router(flashcards.router)
+app.include_router(quizzes.router)
+app.include_router(jobs.router)
 
 
 @app.get("/")

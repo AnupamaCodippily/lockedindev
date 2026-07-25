@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import agent_state, knowledge, llm, personas
+from .. import agent_state, knowledge, llm, personas, quizzes
 from . import calendar as cal
 from . import feed
 from .goals import fetch_goals
@@ -116,12 +116,43 @@ DRAKE_TOOL = {
     },
 }
 
+PROFESSOR_TOOL = {
+    "name": "create_quiz",
+    "description": (
+        "Set the developer a quiz/test. Use when they ask to be tested, or to check "
+        "understanding of a topic you've been teaching. Creates a stored quiz they can "
+        "take. Tell them afterwards that the quiz is saved."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "questions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "question": {"type": "string"},
+                        "options": {"type": "array", "items": {"type": "string"}},
+                        "answer_index": {"type": "integer"},
+                        "explanation": {"type": "string"},
+                    },
+                    "required": ["question", "options", "answer_index"],
+                },
+            },
+        },
+        "required": ["title", "questions"],
+    },
+}
+
 BASE_TOOLS = CALENDAR_TOOLS + KNOWLEDGE_TOOLS
 
 
 def _tools_for(agent_id: str) -> list[dict]:
     if agent_id == "drake":
         return BASE_TOOLS + [DRAKE_TOOL]
+    if agent_id == "professor":
+        return BASE_TOOLS + [PROFESSOR_TOOL]
     return BASE_TOOLS
 
 
@@ -171,6 +202,11 @@ def _make_executor(agent_id: str):
             level = max(1, min(5, int(args.get("level", 1))))
             agent_state.set("drake_level", level)
             return f"Challenge level set to {level}."
+        if name == "create_quiz":
+            quiz = quizzes.create_quiz(
+                args.get("title", "Quiz"), args.get("questions", []), source="professor"
+            )
+            return f"Created quiz '{quiz['title']}' with {quiz['question_count']} questions (id {quiz['id']})."
         return f"Unknown tool: {name}"
 
     return execute

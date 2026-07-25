@@ -304,7 +304,7 @@ export default function Chat() {
             <p className="muted intro">{introFor(agent)}</p>
           )}
           {messages.map((m, i) => (
-            <div key={i} className="msg-row">
+            <div key={i} className={`msg-row ${m.role}`}>
               {m.role === "user" ? (
                 <span className="avatar user-avatar">🧑‍💻</span>
               ) : (

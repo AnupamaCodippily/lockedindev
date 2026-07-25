@@ -20,6 +20,45 @@ CREATE TABLE IF NOT EXISTS events (
     created_at  TIMESTAMPTZ DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS interests (
+    id          SERIAL PRIMARY KEY,
+    name        TEXT NOT NULL,
+    kind        TEXT DEFAULT 'technology',
+    source      TEXT DEFAULT 'chat',
+    note        TEXT DEFAULT '',
+    created_at  TIMESTAMPTZ DEFAULT now(),
+    updated_at  TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS lessons (
+    id          SERIAL PRIMARY KEY,
+    category    TEXT DEFAULT 'insight',
+    content     TEXT NOT NULL,
+    tech        TEXT DEFAULT '',
+    created_at  TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS feed_items (
+    id             SERIAL PRIMARY KEY,
+    technology     TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    url            TEXT NOT NULL,
+    source         TEXT DEFAULT '',
+    preview        TEXT DEFAULT '',
+    published_hint TEXT DEFAULT '',
+    reaction       TEXT,
+    shared_to      TEXT,
+    created_at     TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS inbox (
+    id          SERIAL PRIMARY KEY,
+    agent       TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    read        BOOLEAN DEFAULT false,
+    created_at  TIMESTAMPTZ DEFAULT now()
+);
+
 -- Knowledge base chunks for RAG. Dimension 384 matches BAAI/bge-small-en-v1.5.
 CREATE TABLE IF NOT EXISTS documents (
     id          SERIAL PRIMARY KEY,

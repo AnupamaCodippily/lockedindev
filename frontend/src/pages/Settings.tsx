@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, SettingsView } from "../api";
 
-const CLAUDE_MODELS = [
-  "claude-opus-4-8",
-  "claude-sonnet-5",
-  "claude-haiku-4-5",
+const CLAUDE_MODELS = ["claude-opus-4-8", "claude-sonnet-5", "claude-haiku-4-5"];
+
+const ROLES: { key: string; label: string; help: string }[] = [
+  { key: "default", label: "Default", help: "Fallback for any role not set below." },
+  { key: "agents", label: "Chat agents", help: "Coach, Professor, Davey, Juno, Drake." },
+  { key: "search", label: "Web search (Feed)", help: "High volume — keep it cheap." },
+  { key: "summaries", label: "Summaries", help: "Future summarization jobs." },
 ];
 
 export default function Settings() {
   const [view, setView] = useState<SettingsView | null>(null);
   const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState("claude-opus-4-8");
+  const [models, setModels] = useState<Record<string, string>>({});
   const [maxTokens, setMaxTokens] = useState(4096);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [saved, setSaved] = useState(false);
@@ -18,7 +21,7 @@ export default function Settings() {
 
   function apply(v: SettingsView) {
     setView(v);
-    setModel(v.model);
+    setModels(v.models);
     setMaxTokens(v.max_tokens);
     setSystemPrompt(v.system_prompt);
   }
@@ -27,13 +30,17 @@ export default function Settings() {
     api.getSettings().then(apply).catch((e) => setError(String(e)));
   }, []);
 
+  function setRole(role: string, value: string) {
+    setModels((m) => ({ ...m, [role]: value }));
+  }
+
   async function save() {
     setError(null);
     setSaved(false);
     try {
-      const patch: Partial<SettingsView> & { api_key?: string } = {
+      const patch: any = {
         provider: "claude",
-        model,
+        models,
         max_tokens: maxTokens,
         system_prompt: systemPrompt,
       };
@@ -61,13 +68,6 @@ export default function Settings() {
         <label>Provider</label>
         <input value="Claude (Anthropic)" disabled />
 
-        <label>Model</label>
-        <select value={model} onChange={(e) => setModel(e.target.value)}>
-          {CLAUDE_MODELS.map((m) => (
-            <option key={m} value={m}>{m}</option>
-          ))}
-        </select>
-
         <label>
           API key{" "}
           {view.api_key_set && (
@@ -87,16 +87,47 @@ export default function Settings() {
           value={maxTokens}
           onChange={(e) => setMaxTokens(Number(e.target.value))}
         />
+      </div>
 
-        <label>System prompt (your coach's persona)</label>
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Models by role</h3>
+        <p className="muted small">
+          Pick a model per job. Cheap models (Haiku) are the sensible default for
+          high-volume roles like web search.
+        </p>
+        {ROLES.map((r) => (
+          <div key={r.key} className="model-role">
+            <div>
+              <label style={{ margin: 0 }}>{r.label}</label>
+              <div className="muted small">{r.help}</div>
+            </div>
+            <select
+              value={models[r.key] ?? ""}
+              onChange={(e) => setRole(r.key, e.target.value)}
+            >
+              {CLAUDE_MODELS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <label>Coach system prompt (persona)</label>
         <textarea
           rows={5}
           value={systemPrompt}
           onChange={(e) => setSystemPrompt(e.target.value)}
         />
-
-        <button onClick={save}>Save settings</button>
+        <p className="muted small">
+          Only the Coach uses this. Professor, Davey, Juno, and Drake have built-in personas.
+        </p>
       </div>
+
+      <button onClick={save}>Save settings</button>
     </div>
   );
 }

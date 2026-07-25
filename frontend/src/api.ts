@@ -30,10 +30,19 @@ export interface HealthResponse {
 export interface SettingsView {
   provider: string;
   model: string;
+  models: Record<string, string>;
   max_tokens: number;
   system_prompt: string;
   api_key_set: boolean;
   api_key_hint: string;
+}
+
+export interface InboxMessage {
+  id: number;
+  agent: string;
+  content: string;
+  read: boolean;
+  created_at: string;
 }
 
 export interface Goal {
@@ -43,7 +52,40 @@ export interface Goal {
   priority: number;
 }
 
-export type AgentId = "coach" | "professor";
+export type AgentId = "coach" | "professor" | "davey" | "juno" | "drake";
+
+export interface Interest {
+  id: number;
+  name: string;
+  kind: string;
+  source: string;
+  note: string;
+}
+
+export interface Lesson {
+  id: number;
+  category: string;
+  content: string;
+  tech: string;
+}
+
+export interface Knowledge {
+  focus: Lesson | null;
+  interests: Interest[];
+  lessons: Lesson[];
+}
+
+export interface FeedItem {
+  id: number;
+  technology: string;
+  title: string;
+  url: string;
+  source: string;
+  preview: string;
+  published_hint: string;
+  reaction: string | null;
+  shared_to: string | null;
+}
 
 export interface CalendarEvent {
   id: number;
@@ -99,4 +141,38 @@ export const api = {
     }),
   deleteEvent: (id: number) =>
     req<{ deleted: number }>(`/calendar/${id}`, { method: "DELETE" }),
+
+  getKnowledge: () => req<Knowledge>("/knowledge"),
+  deleteInterest: (id: number) =>
+    req<{ deleted: number }>(`/knowledge/interests/${id}`, { method: "DELETE" }),
+
+  listFeed: (technology?: string) =>
+    req<{ items: FeedItem[]; technologies: string[]; backend: string }>(
+      "/feed" + (technology ? `?technology=${encodeURIComponent(technology)}` : "")
+    ),
+  refreshFeed: (technology?: string) =>
+    req<{ added: number; items: FeedItem[]; errors: string[] }>("/feed/refresh", {
+      method: "POST",
+      body: JSON.stringify({ technology: technology ?? null }),
+    }),
+  reactFeed: (id: number, reaction: "like" | "dislike" | null) =>
+    req<{ id: number; reaction: string | null }>(`/feed/${id}/react`, {
+      method: "POST",
+      body: JSON.stringify({ reaction }),
+    }),
+  shareFeed: (id: number) =>
+    req<{ id: number; shared_to: string }>(`/feed/${id}/share`, { method: "POST" }),
+
+  getInbox: () =>
+    req<{ messages: InboxMessage[]; unread: Record<string, number> }>("/inbox"),
+  markInboxRead: (agent?: string) =>
+    req<{ unread: Record<string, number> }>("/inbox/read", {
+      method: "POST",
+      body: JSON.stringify({ agent: agent ?? null }),
+    }),
+  generateAgent: (agent: AgentId) =>
+    req<{ created: number; messages: InboxMessage[]; unread: Record<string, number> }>(
+      "/inbox/generate",
+      { method: "POST", body: JSON.stringify({ agent }) }
+    ),
 };

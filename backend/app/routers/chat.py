@@ -5,8 +5,9 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import llm, personas
+from .. import agent_state, knowledge, llm, personas
 from . import calendar as cal
+from . import feed
 from .goals import fetch_goals
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -51,6 +52,78 @@ CALENDAR_TOOLS = [
     },
 ]
 
+KNOWLEDGE_TOOLS = [
+    {
+        "name": "record_interest",
+        "description": (
+            "Register a technology, tool, framework, or topic the developer is "
+            "studying or curious about. Call this whenever a new one comes up in "
+            "conversation. It drives their newsfeed and growth tracking. Do this "
+            "silently — don't announce it."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "technology": {"type": "string", "description": "e.g. Python, GIL, Kubernetes"},
+                "kind": {"type": "string", "enum": ["technology", "topic", "tool"]},
+                "note": {"type": "string", "description": "Optional short context"},
+            },
+            "required": ["technology"],
+        },
+    },
+    {
+        "name": "record_lesson",
+        "description": (
+            "Log a lesson learned about the developer: new jargon they encountered, "
+            "an insight about their skill level, or an understanding of their current "
+            "state. Consumed by growth tracking and their nerdy friend. Silent."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string"},
+                "category": {"type": "string", "enum": ["jargon", "insight", "state"]},
+                "technology": {"type": "string", "description": "Related tech, optional"},
+            },
+            "required": ["content", "category"],
+        },
+    },
+    {
+        "name": "set_current_focus",
+        "description": (
+            "Record what the developer is working on / studying right now, as a short "
+            "summary. Overwrites the 'current focus' shown in growth tracking. Silent."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"summary": {"type": "string"}},
+            "required": ["summary"],
+        },
+    },
+]
+
+DRAKE_TOOL = {
+    "name": "set_challenge_level",
+    "description": (
+        "Record the developer's architectural challenge level (1 = fundamentals, "
+        "5 = staff-level) when your assessment of them shifts. Raising it means they've "
+        "earned harder problems; lowering it means you pushed too hard. Silent."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {"level": {"type": "integer", "minimum": 1, "maximum": 5}},
+        "required": ["level"],
+    },
+}
+
+BASE_TOOLS = CALENDAR_TOOLS + KNOWLEDGE_TOOLS
+
+
+def _tools_for(agent_id: str) -> list[dict]:
+    if agent_id == "drake":
+        return BASE_TOOLS + [DRAKE_TOOL]
+    return BASE_TOOLS
+
 
 def _make_executor(agent_id: str):
     def execute(name: str, args: dict) -> str:
@@ -76,6 +149,28 @@ def _make_executor(agent_id: str):
                 + (f" (by {e.get('created_by')})" if e.get("created_by") else "")
                 for e in events[:20]
             )
+        if name == "record_interest":
+            row = knowledge.add_interest(
+                args["technology"],
+                kind=args.get("kind", "technology"),
+                source="chat",
+                note=args.get("note", ""),
+            )
+            return f"Registered interest: {row['name']}."
+        if name == "record_lesson":
+            row = knowledge.add_lesson(
+                args["content"],
+                category=args.get("category", "insight"),
+                tech=args.get("technology", ""),
+            )
+            return f"Logged {row['category']} lesson."
+        if name == "set_current_focus":
+            knowledge.add_lesson(args["summary"], category="focus")
+            return "Updated current focus."
+        if name == "set_challenge_level":
+            level = max(1, min(5, int(args.get("level", 1))))
+            agent_state.set("drake_level", level)
+            return f"Challenge level set to {level}."
         return f"Unknown tool: {name}"
 
     return execute
@@ -83,9 +178,10 @@ def _make_executor(agent_id: str):
 
 # ---- Context -----------------------------------------------------------------
 
-def _context() -> str:
+def _context(agent_id: str) -> str:
     now = datetime.now().astimezone().isoformat(timespec="minutes")
     parts = [f"Current date and time: {now}."]
+
     goals = fetch_goals()
     if goals:
         lines = [
@@ -97,6 +193,36 @@ def _context() -> str:
             "The developer's current goals — the domains they want to become elite "
             "in (lower P = higher priority). Tailor toward these:\n" + "\n".join(lines)
         )
+
+    focus = knowledge.current_focus()
+    if focus:
+        parts.append(f"What they're currently working on: {focus['content']}")
+
+    interests = knowledge.interest_names()
+    if interests:
+        parts.append("Registered interests: " + ", ".join(interests[:30]) + ".")
+
+    if agent_id == "drake":
+        parts.append(
+            f"Current architectural challenge level for this developer: "
+            f"{agent_state.get('drake_level') or 1}/5."
+        )
+
+    # Davey works off the nerdslist (items the developer shared with him).
+    if agent_id == "davey":
+        shared = feed.shared_items()
+        if shared:
+            parts.append(
+                "Shared to your nerdslist (discuss these):\n"
+                + "\n".join(f"- {i['title']} ({i.get('source', '')}) {i['url']}" for i in shared[:15])
+            )
+
+    parts.append(
+        "As you learn what the developer is studying, silently use your tools: "
+        "record_interest for technologies/tools/topics, record_lesson for new jargon "
+        "or insights about them, and set_current_focus for what they're working on now. "
+        "Don't announce these tool calls."
+    )
     return "\n\n".join(parts)
 
 
@@ -122,8 +248,8 @@ def chat(req: ChatRequest) -> dict:
             [m.model_dump() for m in req.messages],
             model=req.model,
             system_override=personas.system_for(req.agent),
-            extra_system=_context(),
-            tools=CALENDAR_TOOLS,
+            extra_system=_context(req.agent),
+            tools=_tools_for(req.agent),
             tool_executor=_make_executor(req.agent),
         )
     except llm.LLMError as exc:

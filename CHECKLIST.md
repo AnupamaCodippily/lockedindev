@@ -18,6 +18,7 @@ The minimum that makes this a real, runnable tool you open in the browser.
 - [x] Local dev scaffold: Vite + React frontend, FastAPI backend, one command to run each
 - [x] Backend boots even with no DB / no embedding model (graceful degrade) so you're never blocked
 - [x] **Settings → Model Provider**: paste your Claude API key + pick a model, stored locally
+- [x] Per-role model selection (default / agents / search / summaries) — cheap Haiku for search
 - [x] Chat assistant wired to your configured Claude model
 - [x] Postgres container + **named backup volume** via `docker-compose`
 - [x] `pgvector` extension enabled in DB init for embeddings
@@ -31,6 +32,7 @@ The minimum that makes this a real, runnable tool you open in the browser.
 
 Turn it from "a chat box" into a system that remembers you and drives daily practice.
 
+- [x] Knowledge capture: agents log interests, jargon/insights, and current focus via tools
 - [ ] Profile model: strengths, weak points, and progress tracked **from day one**
 - [ ] Local document ingestion → RAG: PDFs, markdown, plain notes, text
 - [ ] Knowledge base browser (see what's ingested, per domain)
@@ -46,15 +48,19 @@ Turn it from "a chat box" into a system that remembers you and drives daily prac
 
 The "cast of coaches" that makes practice adversarial and personal.
 
-- [ ] **Junior trainee** whose code you review: escalating levels
-      (intern → L1 unoptimized → L2 mostly-good → senior who *debates* your review comments)
+- [~] **Junior trainee** (Juno 🐣) whose code you review — sends snippets/questions to the
+      chat inbox. TODO: escalating levels (intern → L1 → L2 → senior who *debates* you)
+- [x] **Drake 🐉** (Principal): one architectural challenge a day to the inbox
+      (persisted timestamp = restart-safe; "New challenge" for more), difficulty adapts
+- [x] Chat inbox: proactive agent messages with per-channel + sidebar unread badges
 - [x] **Professor** agent: recommends papers/notes and explains topics & sources you paste
 - [ ] Professor pulls from the RAG knowledge base once ingestion lands (Section 2)
 - [ ] Code-review agent that reviews **your** code and files findings
 - [ ] Interview & role tracker: upcoming interviews, company culture, JD, requirements
 - [ ] Web search for a company's past interview questions → per-interview training plan
 - [ ] Junior bot that asks you probing questions on your weak topics
-- [ ] Mood / motivation / behaviour / interest trackers (lightweight daily check-ins)
+- [x] Interest tracker + "what you're working on" (Growth view over the knowledge log)
+- [ ] Mood / motivation / behaviour trackers (lightweight daily check-ins)
 - [ ] Progress dashboard tying trackers to goals
 
 ## Section 4 — Advanced ingestion & simulation
@@ -66,8 +72,10 @@ Broaden the inputs and add hands-on, break-things practice.
 - [ ] DevOps lab + local Docker UI: create containers/solutions and simulate
 - [ ] Break-fix modes: (1) "I broke X, how will you fix it correctly?" (2) "I broke something. Fix it."
 - [ ] Client-ticket simulator bot (messages you tickets needing your expertise)
-- [ ] "Fellow nerd" bot: brings new tech/dev news, has short debates about it
-- [ ] Weekly filtered tech-news feed for your selected domains
+- [x] "Fellow nerd" bot (Davey 🤓): riffs/debates on news you share to his nerdslist
+- [x] Per-technology news Feed (web-search scrape, links + preview, no summaries) with
+      like/dislike to tune search preferences and "share to nerdslist"
+- [ ] Scheduled/automatic feed refresh (currently on-demand via the Refresh button)
 
 ## Section 5 — Lategame / mastery & polish
 

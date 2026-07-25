@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 class SettingsPatch(BaseModel):
     provider: str | None = None
     model: str | None = None
+    models: dict[str, str] | None = None
     api_key: str | None = None
     max_tokens: int | None = None
     system_prompt: str | None = None

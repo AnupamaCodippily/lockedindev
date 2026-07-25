@@ -5,15 +5,21 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import db
+from . import agents_gen, db
 from .config import FRONTEND_ORIGINS
-from .routers import calendar, chat, goals, health, settings
+from .routers import calendar, chat, feed, goals, health, inbox, knowledge, settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Best-effort DB init; never blocks startup.
     db.init()
+    # Kick off any due proactive generation (guarded by persisted timestamps,
+    # so a restart won't regenerate). Runs in background threads.
+    try:
+        agents_gen.maybe_generate_async()
+    except Exception:
+        pass
     yield
 
 
@@ -32,6 +38,9 @@ app.include_router(settings.router)
 app.include_router(chat.router)
 app.include_router(goals.router)
 app.include_router(calendar.router)
+app.include_router(knowledge.router)
+app.include_router(feed.router)
+app.include_router(inbox.router)
 
 
 @app.get("/")

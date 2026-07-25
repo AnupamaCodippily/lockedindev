@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun --version)",
+      "Bash(docker --version)",
+      "Bash(docker compose *)",
+      "Skill(claude-api)",
+      "Bash(python3 -m venv /tmp/claude-1000/-mnt-c-Users-lap-lk-Development-devlockin/a4d48bf6-298d-4976-809f-e2a51a63af24/scratchpad/venv)",
+      "Bash(/tmp/claude-1000/-mnt-c-Users-lap-lk-Development-devlockin/a4d48bf6-298d-4976-809f-e2a51a63af24/scratchpad/venv/bin/pip install *)",
+      "Bash(python3 -m venv /tmp/dlvenv)",
+      "Bash(python3 -m pip --version)",
+      "Bash(pip3 --version)",
+      "Bash(python3 -m py_compile app/*.py app/routers/*.py)",
+      "Bash(python3 -c ' *)",
+      "Bash(python3 *)",
+      "Bash(chmod +x infra/backup.sh)"
+    ]
+  }
+}

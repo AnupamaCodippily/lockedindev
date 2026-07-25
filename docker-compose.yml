@@ -1,0 +1,29 @@
+# Local Postgres with pgvector for DevLockIn data + embeddings.
+# Data persists in the named volume `devlockin_pgdata`. A separate
+# `devlockin_pgbackup` volume is mounted for pg_dump backups.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: devlockin-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: devlockin
+      POSTGRES_PASSWORD: devlockin
+      POSTGRES_DB: devlockin
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgbackup:/backups
+      - ./infra/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devlockin -d devlockin"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+    name: devlockin_pgdata
+  pgbackup:
+    name: devlockin_pgbackup

@@ -1,0 +1,19 @@
+# Core API
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+python-dotenv>=1.0
+
+# Model provider (bring-your-own-key). Default provider is Claude.
+anthropic>=0.69
+
+# Postgres + pgvector. If the binary wheel is unavailable on your Python
+# version, the backend still boots — DB features simply stay disabled until
+# a working driver is installed.
+psycopg[binary]>=3.2
+pgvector>=0.3
+
+# Local embedding model (optional, lazy-loaded). onnxruntime-backed, no torch.
+# If wheels are unavailable for your Python version, leave it uninstalled —
+# embeddings just report "unavailable" and everything else works.
+# fastembed>=0.4

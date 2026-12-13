@@ -1,0 +1,541 @@
+{
+ "day": 1,
+ "theme": "Containers, Git and the review loop",
+ "items": [
+  {
+   "id": "d1-01",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "Layer cache order",
+   "prompt": "A Python service's Dockerfile does `COPY . .` then `RUN pip install -r requirements.txt`. Every one-line code change triggers a 3-minute pip install in CI. Fastest fix?",
+   "options": [
+    "Add `--no-cache-dir` to pip",
+    "COPY requirements.txt first, run pip install, then COPY the rest",
+    "Switch the base image to alpine",
+    "Use ADD instead of COPY"
+   ],
+   "answer": 1,
+   "explain": "Any change to a COPYed file invalidates that layer and every layer after it. Copy the dependency manifest alone, install, then copy source, so code edits reuse the cached install layer.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-02",
+   "kind": "bug",
+   "skill": "docker",
+   "title": "Spot the Dockerfile problems",
+   "prompt": "Click every line that is a real problem for a production image (not style).",
+   "code": {
+    "lang": "dockerfile",
+    "src": "FROM python:latest\nWORKDIR /app\nCOPY . .\nRUN pip install -r requirements.txt\nENV AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG\nEXPOSE 8000\nCMD python -m uvicorn app.main:app --host 0.0.0.0"
+   },
+   "bug_lines": [
+    [
+     1
+    ],
+    [
+     3
+    ],
+    [
+     5
+    ],
+    [
+     7
+    ]
+   ],
+   "explain": "1: `latest` is unpinned, builds are not reproducible. 3: copying everything before install kills the cache (and may ship .git/.env without a .dockerignore). 5: secrets baked into a layer are readable by anyone with the image. 7: shell-form CMD makes `/bin/sh -c` PID 1, which doesn't forward SIGTERM, so shutdown waits for the 10 s SIGKILL. Also runs as root (no USER) — acceptable to flag too.",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-03",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "Why does `docker stop` take 10 seconds?",
+   "prompt": "`docker stop api` always hangs ~10s before the container exits. The Dockerfile uses `CMD java -jar app.jar`. Most likely cause?",
+   "options": [
+    "The JVM ignores SIGTERM by design",
+    "Shell-form CMD: sh is PID 1 and doesn't forward SIGTERM, so Docker SIGKILLs after the grace period",
+    "Docker's default stop signal is SIGINT",
+    "The healthcheck interval is 10s"
+   ],
+   "answer": 1,
+   "explain": "Use exec form `CMD [\"java\",\"-jar\",\"app.jar\"]` (or `exec` in an entrypoint script, or `--init`/tini) so the app itself is PID 1 and receives SIGTERM.",
+   "target_sec": 25,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-04",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "depends_on readiness",
+   "prompt": "In compose, `api` has `depends_on: [db]`. api crashes on boot with 'connection refused' to Postgres about half the time. Minimal correct fix?",
+   "options": [
+    "Add `restart: always` to db",
+    "Give db a healthcheck and use `depends_on: { db: { condition: service_healthy } }`",
+    "Add `links: [db]`",
+    "Put both services on `network_mode: host`"
+   ],
+   "answer": 1,
+   "explain": "Plain `depends_on` only orders container *start*, not readiness. A healthcheck plus `condition: service_healthy` waits for Postgres to accept connections. (The app should still retry on boot — belt and braces.)",
+   "target_sec": 25,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-05",
+   "kind": "config",
+   "skill": "docker",
+   "title": "Multi-stage Spring Boot image (timed)",
+   "prompt": "Write a Dockerfile for a Maven Spring Boot app that: builds in a JDK stage, runs on a JRE-only image, runs as a non-root user, keeps dependency download cached across source edits, and respects the container memory limit. Write it from memory, then compare.",
+   "model_answer": "# syntax=docker/dockerfile:1\nFROM eclipse-temurin:21-jdk AS build\nWORKDIR /src\nCOPY mvnw pom.xml ./\nCOPY .mvn .mvn\nRUN --mount=type=cache,target=/root/.m2 ./mvnw -q dependency:go-offline\nCOPY src src\nRUN --mount=type=cache,target=/root/.m2 ./mvnw -q -DskipTests package\n\nFROM eclipse-temurin:21-jre\nRUN useradd --system --uid 10001 app\nWORKDIR /app\nCOPY --from=build /src/target/*.jar app.jar\nUSER 10001\nEXPOSE 8080\nENV JAVA_TOOL_OPTIONS=\"-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError\"\nENTRYPOINT [\"java\",\"-jar\",\"/app/app.jar\"]",
+   "rubric": [
+    "Two stages: JDK build, JRE (or distroless) runtime",
+    "pom.xml copied and deps resolved before `COPY src`",
+    "Base image tag pinned (not `latest`)",
+    "Non-root USER in the runtime stage",
+    "Exec-form ENTRYPOINT/CMD",
+    "Heap sized relative to container (MaxRAMPercentage), not a hard-coded -Xmx guess",
+    "Bonus: BuildKit cache mount for ~/.m2"
+   ],
+   "target_sec": 360,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-06",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "ENTRYPOINT vs CMD",
+   "prompt": "Image has `ENTRYPOINT [\"python\",\"worker.py\"]` and `CMD [\"--queue\",\"default\"]`. What does `docker run img --queue high` execute?",
+   "options": [
+    "python worker.py --queue default --queue high",
+    "python worker.py --queue high",
+    "--queue high (ENTRYPOINT is replaced)",
+    "An error: CMD can't be overridden when ENTRYPOINT is set"
+   ],
+   "answer": 1,
+   "explain": "Run args replace CMD; ENTRYPOINT stays. CMD acts as default args. Override ENTRYPOINT only with `--entrypoint`.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-07",
+   "kind": "short",
+   "skill": "docker",
+   "title": "Exit code 137",
+   "prompt": "A Java container restarts every ~40 minutes with exit code 137. Explain what 137 means and list your diagnosis steps, in order.",
+   "model_answer": "137 = 128 + 9 → killed by SIGKILL. In containers that is almost always the kernel OOM killer (cgroup memory limit), or `docker stop` escalation.\n1. `docker inspect -f '{{.State.OOMKilled}}' <c>` (k8s: `kubectl describe pod` → `Reason: OOMKilled`).\n2. Compare the container memory limit with JVM total footprint: heap + metaspace + thread stacks + direct buffers + code cache. Heap alone being under the limit is not enough.\n3. Check flags: no fixed `-Xmx` larger than the limit; prefer `-XX:MaxRAMPercentage=~75`.\n4. Look at growth over time (container metrics / NMT `-XX:NativeMemoryTracking=summary` + `jcmd VM.native_memory`) to separate a leak from a too-small limit.\n5. If heap grows: heap dump on OOM / histogram; if native grows: direct buffers, thread count, glibc arenas (MALLOC_ARENA_MAX).",
+   "rubric": [
+    "137 = 128+9, SIGKILL",
+    "Confirms OOMKilled via inspect/describe",
+    "Knows JVM footprint > heap (metaspace, threads, direct memory)",
+    "Uses MaxRAMPercentage / container-aware sizing",
+    "Separates leak vs undersized limit with metrics over time"
+   ],
+   "target_sec": 150,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-08",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "JVM heap in containers",
+   "prompt": "Container limit is 2 GiB, no JVM flags set, modern JDK (17+). Roughly what max heap does the JVM pick by default?",
+   "options": [
+    "2 GiB",
+    "~1.5 GiB",
+    "~512 MiB (25% of the limit)",
+    "The host's RAM / 4"
+   ],
+   "answer": 2,
+   "explain": "Container-aware JVMs default MaxRAMPercentage to 25% of the cgroup limit. That's often too conservative for a dedicated service container, so set it (e.g. 70–75%) explicitly.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-09",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "Container-to-container address",
+   "prompt": "In one compose project, `api` must reach Redis (service name `cache`). What host should api use?",
+   "options": [
+    "localhost:6379",
+    "127.0.0.1:6379",
+    "cache:6379",
+    "host.docker.internal:6379"
+   ],
+   "answer": 2,
+   "explain": "Compose puts services on a shared network with DNS by service name. `localhost` inside a container is that container itself.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-10",
+   "kind": "bug",
+   "skill": "docker",
+   "title": "Compose file review",
+   "prompt": "Click the lines that will break or bite you.",
+   "code": {
+    "lang": "yaml",
+    "src": "services:\n  api:\n    build: .\n    environment:\n      DB_HOST: localhost\n      DB_PASSWORD: postgres\n    depends_on:\n      - db\n    ports:\n      - \"8000:8000\"\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: postgres\n    ports:\n      - \"5432:5432\"\n    volumes:\n      - /var/lib/postgresql/data"
+   },
+   "bug_lines": [
+    [
+     5
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     17,
+     18
+    ]
+   ],
+   "explain": "5: `localhost` is the api container; use `db`. 7–8: depends_on without a healthcheck condition doesn't wait for readiness. 17–18: an anonymous volume — data survives restarts but is orphaned and lost on `down -v`/recreate patterns; use a named volume. (Plain-text password and publishing 5432 are fine for local dev, worth a comment for anything shared.)",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-11",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": ".dockerignore",
+   "prompt": "A `docker build` uploads a 1.8 GB build context for a 20 MB service. Best first move?",
+   "options": [
+    "Use `--squash`",
+    "Add a .dockerignore excluding .git, node_modules, build output, .env",
+    "Switch to multi-stage",
+    "Run `docker system prune`"
+   ],
+   "answer": 1,
+   "explain": "The context is everything in the build directory unless ignored. .dockerignore also stops secrets like `.env` leaking into `COPY . .`.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-12",
+   "kind": "decision",
+   "skill": "docker",
+   "title": "Image tagging in CI",
+   "prompt": "Your team deploys `myapp:latest` to staging and prod. Last week prod pulled a half-tested image. Pick the tagging/promotion strategy.",
+   "options": [
+    "Keep `latest` but add a manual approval step",
+    "Tag every build with the git SHA; promote the *same digest* staging→prod; semver tags for releases",
+    "Use date-based tags like `2026-12-14`",
+    "Rebuild the image separately in the prod pipeline from the release branch"
+   ],
+   "answer": 1,
+   "explain": "Immutable, traceable tags (SHA) plus promoting the identical digest means what you tested is what you ship. Rebuilding for prod reintroduces drift; `latest` is mutable by definition.",
+   "rubric": [
+    "Immutable tag tied to the commit",
+    "Promote by digest, don't rebuild",
+    "Mentions rollback = redeploy previous digest"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-13",
+   "kind": "mcq",
+   "skill": "git",
+   "title": "Rebasing a shared branch",
+   "prompt": "You rebased `feature/search` (which a teammate also pushes to) onto main. Push is rejected. Safest correct action?",
+   "options": [
+    "git push --force",
+    "git push --force-with-lease, after telling your teammate",
+    "git pull then push",
+    "Delete the remote branch and re-push"
+   ],
+   "answer": 1,
+   "explain": "`--force-with-lease` refuses to overwrite commits you haven't seen. Better still: don't rewrite branches others push to; merge main into it instead.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-14",
+   "kind": "mcq",
+   "skill": "git",
+   "title": "Fixup workflow",
+   "prompt": "Reviewer asks for a fix to a commit 3 back in your MR. Cleanest way to keep history tidy?",
+   "options": [
+    "New commit 'fix review comments'",
+    "`git commit --fixup <sha>` then `git rebase -i --autosquash main`",
+    "`git reset --hard HEAD~3` and redo",
+    "`git revert <sha>`"
+   ],
+   "answer": 1,
+   "explain": "fixup + autosquash folds the change into the right commit. Many teams squash on merge anyway, so know your repo's convention.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-15",
+   "kind": "short",
+   "skill": "git",
+   "title": "Secret pushed to remote",
+   "prompt": "You pushed a commit containing a live AWS access key to a feature branch on the shared remote 10 minutes ago. What do you do, in order?",
+   "model_answer": "1. Revoke/rotate the key immediately (IAM: deactivate + create new). Assume it's compromised — bots scrape pushes in minutes.\n2. Check CloudTrail for use of the key since the push.\n3. Remove from history: `git filter-repo` (or BFG) on the branch, force-push; ask anyone who fetched to re-clone/reset. Ask GitLab/GitHub admins to purge cached refs/MR diffs if needed.\n4. Add prevention: secret scanning / pre-commit hook (gitleaks), `.env` in .gitignore, use a secrets manager.\n5. Tell your lead / security — it's an incident, not a private mistake.",
+   "rubric": [
+    "Rotate FIRST, before history rewrite",
+    "Checks for usage (CloudTrail)",
+    "Purges history + force push",
+    "Prevention (scanning/pre-commit)",
+    "Reports it"
+   ],
+   "target_sec": 120,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-16",
+   "kind": "mcq",
+   "skill": "git",
+   "title": "Find the regression",
+   "prompt": "A test passes on tag v2.3 and fails on main, 400 commits later. Fastest systematic approach?",
+   "options": [
+    "Read every commit message",
+    "`git bisect start main v2.3` then `git bisect run ./test.sh`",
+    "`git blame` the test file",
+    "Revert commits one at a time from HEAD"
+   ],
+   "answer": 1,
+   "explain": "Bisect is a binary search: ~9 test runs for 400 commits, and `bisect run` automates it.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-17",
+   "kind": "decision",
+   "skill": "review",
+   "title": "The 1,200-line MR",
+   "prompt": "A mid-level engineer opens a 1,200-line MR that (a) refactors the HTTP client, (b) adds a new indexing endpoint, (c) bumps 14 dependencies. Release is in 3 days. Your move as the senior reviewer?",
+   "options": [
+    "Approve with nits — they're competent and time is short",
+    "Review it all in one sitting and leave 60 comments",
+    "Ask to split into 3 MRs (deps bump, refactor, feature), review the risky one first; offer to pair on the split",
+    "Reject and ask them to wait until after release"
+   ],
+   "answer": 2,
+   "explain": "Big mixed MRs hide bugs and make rollback all-or-nothing. Splitting isolates risk (dep bumps can be rolled back alone). Offering help keeps it collaborative, not gatekeeping.",
+   "rubric": [
+    "Splits by concern",
+    "Prioritises by risk/release",
+    "Keeps a rollback story",
+    "Collaborative tone"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-18",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: docker-compose hardening",
+   "mr": "docker-compose-hardening",
+   "prompt": "Open GitLab → `drills/docker-compose-hardening` → the open MR. Review it as you would at work: leave comments on lines. Then tick which issues you caught.",
+   "rubric": [
+    "Runs as root / no USER",
+    "`COPY . .` before dependency install (cache)",
+    "Secret (DB password / API key) baked into image ENV or committed",
+    "Unpinned base image (`latest`)",
+    "Shell-form CMD (signal handling)",
+    "depends_on without healthcheck condition",
+    "Docker socket mounted into app container",
+    "DB_HOST=localhost inside container",
+    "Named volume missing for Postgres data"
+   ],
+   "explain": "Each of these appears in the diff. Socket mount is the most severe: it gives the container root on the host.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 1
+  },
+  {
+   "id": "d1-19",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "Mutable default argument",
+   "prompt": "What does this print?",
+   "options": [
+    "[1] [2]",
+    "[1] [1, 2]",
+    "[1, 2] [1, 2]",
+    "TypeError"
+   ],
+   "answer": 1,
+   "explain": "Defaults are evaluated once at def time, so the same list is shared across calls. Use `bucket=None` then `bucket = [] if bucket is None else bucket`.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "code": {
+    "lang": "python",
+    "src": "def add(item, bucket=[]):\n    bucket.append(item)\n    return bucket\n\nprint(add(1), add(2))"
+   },
+   "day": 1
+  },
+  {
+   "id": "d1-20",
+   "kind": "bug",
+   "skill": "python",
+   "title": "Late-binding closures",
+   "prompt": "This should register handlers that print 0, 1, 2. It prints 2, 2, 2. Click the line that causes it.",
+   "code": {
+    "lang": "python",
+    "src": "handlers = []\nfor i in range(3):\n    handlers.append(lambda: print(i))\n\nfor h in handlers:\n    h()"
+   },
+   "bug_lines": [
+    [
+     3
+    ]
+   ],
+   "explain": "Closures capture the variable, not the value; `i` is 2 when they run. Fix: `lambda i=i: print(i)` or `functools.partial(print, i)`.",
+   "target_sec": 30,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-21",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "`is` vs `==`",
+   "prompt": "Which comparison is a latent bug?",
+   "options": [
+    "`if x is None:`",
+    "`if status == 'done':`",
+    "`if count is 1000:`",
+    "`if flag is True:` where flag is a bool"
+   ],
+   "answer": 2,
+   "explain": "`is` checks identity. Small ints are cached, larger ones may not be, so `is 1000` can be False for equal values. Use `==` for values; `is` for None/singletons.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-22",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "COPY vs ADD",
+   "prompt": "When is ADD actually preferable to COPY?",
+   "options": [
+    "Always — it's a superset",
+    "When copying a local tar you want auto-extracted into the image",
+    "When copying directories",
+    "When the file is large"
+   ],
+   "answer": 1,
+   "explain": "ADD auto-extracts local tars and can fetch URLs (which bypasses cache control and checksum by default). Prefer COPY for clarity; use ADD only for the tar case.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-23",
+   "kind": "short",
+   "skill": "docker",
+   "title": "Build-time secret",
+   "prompt": "The build needs a private PyPI token to `pip install`. How do you use it without leaving it in any image layer?",
+   "model_answer": "BuildKit secret mount:\n`RUN --mount=type=secret,id=pypi,env=PIP_INDEX_URL pip install -r requirements.txt`\nand `docker build --secret id=pypi,env=PIP_INDEX_URL .` (or src=file).\nThe secret is mounted only for that RUN, never written to a layer. ARG/ENV values are visible in `docker history`, so don't use them for secrets. Multi-stage alone isn't enough if the secret ends up in the build stage's cache that you push.",
+   "rubric": [
+    "BuildKit `--mount=type=secret`",
+    "Knows ARG/ENV leak via history",
+    "Secret only lives for one RUN"
+   ],
+   "target_sec": 90,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-24",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "exec format error",
+   "prompt": "Image built on your M-series Mac crashes on the EC2 x86 host with `exec format error`. Fix?",
+   "options": [
+    "Use `--privileged`",
+    "`docker buildx build --platform linux/amd64` (or multi-arch `linux/amd64,linux/arm64`)",
+    "Switch base image to ubuntu",
+    "Set `DOCKER_DEFAULT_PLATFORM` on the EC2 host"
+   ],
+   "answer": 1,
+   "explain": "The image is arm64. Build for the target platform, ideally publishing a multi-arch manifest.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-25",
+   "kind": "lab",
+   "skill": "docker",
+   "title": "Shrink and fix the MR image",
+   "prompt": "With the lab running, clone `drills/docker-compose-hardening` from your local GitLab, check out the MR branch, and:\n    1. `docker build -t hard:before .` and note the size (`docker images hard`).\n    2. Fix the Dockerfile (pin base, cache order, non-root, exec form, .dockerignore).\n    3. Rebuild as `hard:after`, compare sizes, push a commit to the MR.\n    Target: under 10 minutes.",
+   "verify": "docker images hard --format '{{.Tag}} {{.Size}}'\ndocker run --rm hard:after id -u      # must not print 0\ndocker inspect hard:after -f '{{.Config.Cmd}} {{.Config.Entrypoint}}'   # exec form (JSON array)",
+   "rubric": [
+    "Image builds and runs",
+    "Non-root uid",
+    "Exec form",
+    "Smaller than before",
+    "Commit pushed to MR branch"
+   ],
+   "model_answer": "",
+   "target_sec": 600,
+   "difficulty": 2,
+   "day": 1
+  },
+  {
+   "id": "d1-26",
+   "kind": "mcq",
+   "skill": "docker",
+   "title": "Container exited — first command",
+   "prompt": "A container exited immediately after `docker compose up -d`. Fastest first look?",
+   "options": [
+    "docker stats",
+    "docker compose logs <svc> (and `docker inspect` for ExitCode/OOMKilled)",
+    "docker network ls",
+    "docker system df"
+   ],
+   "answer": 1,
+   "explain": "Logs give the stack trace; inspect gives exit code and OOM flag. Muscle memory: `docker compose ps -a`, `logs --tail 100`, `inspect`.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 1
+  },
+  {
+   "id": "d1-27",
+   "kind": "decision",
+   "skill": "systems",
+   "title": "Liveness probe design",
+   "prompt": "A teammate makes the liveness probe call `/health`, which checks Postgres and the downstream payments API. Reaction?",
+   "options": [
+    "Good — a pod that can't reach the DB is unhealthy",
+    "Liveness should only check the process itself; put dependency checks in readiness (and keep those cheap)",
+    "Remove probes entirely",
+    "Add longer timeouts to the liveness probe"
+   ],
+   "answer": 1,
+   "explain": "If the DB blips, every pod fails liveness and gets restarted at once — a self-inflicted outage that also stampedes the DB on reconnect. Readiness just takes pods out of rotation.",
+   "rubric": [
+    "Liveness = process deadlock/stuck only",
+    "Dependencies → readiness",
+    "Names cascading restart risk"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 1
+  }
+ ]
+}

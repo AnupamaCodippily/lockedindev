@@ -1,0 +1,6 @@
+{
+  "slug": "search-indexer-contention",
+  "title": "Faster indexer: parallel bulk + immediate visibility",
+  "branch": "perf/parallel-indexer",
+  "description": "Product wanted new docs searchable instantly, and indexing was slow, so:\n- 8 worker threads\n- refresh=true so docs show up right away\n- one shared bulk buffer, flushed whenever a worker sees it non-empty\n- simple retry loop\n\nIndexing throughput looked better in my local test with 1k docs."
+}

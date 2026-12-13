@@ -1,0 +1,6 @@
+{
+  "slug": "spring-order-service",
+  "title": "Order placement: reserve stock + notify fulfilment",
+  "branch": "feat/place-order",
+  "description": "Implements POST /orders:\n1. loads cart items\n2. reserves stock\n3. calls fulfilment-service to create a shipment\n4. saves the order\n\nAdded a small cache for product lookups to speed things up. All unit tests green."
+}

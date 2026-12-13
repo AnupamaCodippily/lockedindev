@@ -4,6 +4,7 @@ import { api } from "../api";
 
 const links = [
   { to: "/", label: "Dashboard", end: true },
+  { to: "/drills", label: "Drills ⏱" },
   { to: "/chat", label: "Chat" },
   { to: "/goals", label: "Goals" },
   { to: "/calendar", label: "Calendar" },

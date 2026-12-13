@@ -1,0 +1,6 @@
+{
+  "slug": "aws-ingest-pipeline",
+  "title": "S3 \u2192 SQS ingest worker",
+  "branch": "feat/ingest-worker",
+  "description": "New worker that pulls S3 event notifications from SQS, fetches the object, enriches it and stores a summary in DynamoDB.\n\nInfra JSON included for the queue + role. Processing usually takes ~2 min per file for big PDFs."
+}

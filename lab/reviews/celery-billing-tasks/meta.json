@@ -1,0 +1,6 @@
+{
+  "slug": "celery-billing-tasks",
+  "title": "Monthly billing via Celery",
+  "branch": "feat/billing-tasks",
+  "description": "Moves monthly billing out of the cron script into Celery \ud83d\ude80\n\n- `charge_invoice` charges the card and marks the invoice paid, retries automatically on any error\n- `schedule_dunning` reminds customers 3 days later\n- `generate_statements` builds PDF statements for all customers\n\nRan it against staging Stripe, looks good."
+}

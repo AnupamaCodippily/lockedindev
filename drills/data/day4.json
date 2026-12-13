@@ -1,0 +1,509 @@
+{
+ "day": 4,
+ "theme": "AWS building blocks + OpenSearch",
+ "items": [
+  {
+   "id": "d4-01",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "SQS visibility timeout",
+   "prompt": "SQS consumer takes ~90s per message; queue visibility timeout is 30s. Symptom?",
+   "options": [
+    "Messages are lost",
+    "The same message is processed by multiple consumers (it reappears after 30s)",
+    "SQS throttles the consumer",
+    "Messages go straight to the DLQ"
+   ],
+   "answer": 1,
+   "explain": "Visibility timeout must exceed processing time (AWS suggests ~6× your Lambda timeout for Lambda triggers), or extend it with ChangeMessageVisibility as you work.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-02",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "Standard vs FIFO",
+   "prompt": "Which statement is correct?",
+   "options": [
+    "Standard queues guarantee exactly-once delivery",
+    "FIFO queues give ordering per MessageGroupId and dedup within a 5-minute window, at lower throughput than standard",
+    "FIFO orders across all groups globally with unlimited throughput",
+    "Standard queues preserve order"
+   ],
+   "answer": 1,
+   "explain": "Standard: at-least-once, best-effort order, near-unlimited throughput. FIFO: ordered per group, exactly-once *processing* within the dedup window. Parallelism in FIFO = number of active groups.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-03",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "DLQ redrive",
+   "prompt": "What sends a message to the dead-letter queue?",
+   "options": [
+    "A consumer exception",
+    "Its ReceiveCount exceeding `maxReceiveCount` in the source queue's RedrivePolicy",
+    "Message age > retention",
+    "Visibility timeout expiry"
+   ],
+   "answer": 1,
+   "explain": "SQS only knows receives; it doesn't see your exceptions. Not deleting the message → it's received again → after maxReceiveCount it moves to the DLQ. Alarm on DLQ depth.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-04",
+   "kind": "bug",
+   "skill": "aws",
+   "title": "SQS consumer",
+   "prompt": "Click the lines that cause message loss, cost or slowness.",
+   "code": {
+    "lang": "python",
+    "src": "import boto3\n\ndef poll(queue_url):\n    while True:\n        sqs = boto3.client(\"sqs\", aws_access_key_id=\"AKIA...\", aws_secret_access_key=\"...\")\n        resp = sqs.receive_message(QueueUrl=queue_url, MaxNumberOfMessages=1, WaitTimeSeconds=0)\n        for m in resp.get(\"Messages\", []):\n            sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=m[\"ReceiptHandle\"])\n            try:\n                process(m[\"Body\"])\n            except Exception:\n                pass"
+   },
+   "bug_lines": [
+    [
+     5
+    ],
+    [
+     6
+    ],
+    [
+     8
+    ],
+    [
+     11,
+     12
+    ]
+   ],
+   "explain": "5: client created every loop (slow) with hard-coded credentials — use one client and the default credential chain/IAM role. 6: short polling (WaitTimeSeconds=0) with batch size 1 burns requests and money — use 20s long polling, up to 10 messages. 8: deleting *before* processing → a crash or failure loses the message. 11–12: swallowing errors means you'd never retry or DLQ anyway.",
+   "target_sec": 75,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-05",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "S3 consistency",
+   "prompt": "You PUT a new object then immediately GET it from another service. Result?",
+   "options": [
+    "Might 404 (eventual consistency)",
+    "Returns the new object — S3 has strong read-after-write consistency for PUTs and DELETEs",
+    "Returns the previous version",
+    "Only consistent in us-east-1"
+   ],
+   "answer": 1,
+   "explain": "Since Dec 2020 S3 is strongly consistent for object reads, writes, deletes and LIST. Bucket config changes are still eventually consistent.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-06",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "S3 request rate",
+   "prompt": "A batch job writes 20,000 objects/sec all under `s3://bucket/2026-12-14/`. You see 503 SlowDown. Why and what helps?",
+   "options": [
+    "Bucket limit of 1,000 req/s",
+    "Per-prefix rates (~3,500 PUT/s and ~5,500 GET/s per partitioned prefix); spread keys across more prefixes and retry with backoff",
+    "Need S3 Transfer Acceleration",
+    "Versioning is on"
+   ],
+   "answer": 1,
+   "explain": "S3 scales by prefix partitioning and adapts over time; a burst to one prefix hits SlowDown. Use multiple prefixes (e.g. hashed shards) and exponential backoff.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-07",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "DynamoDB hot partition",
+   "prompt": "Table PK is `status` (`PENDING`/`DONE`). Writes throttle at a fraction of provisioned capacity. Why?",
+   "options": [
+    "Too many GSIs",
+    "Low-cardinality partition key concentrates traffic on a couple of partitions; use a high-cardinality key (e.g. order_id) or write sharding",
+    "Item size too large",
+    "Need DAX"
+   ],
+   "answer": 1,
+   "explain": "Throughput is per partition. Adaptive capacity helps but can't fix 2 keys taking all traffic.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-08",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "GSI reads",
+   "prompt": "You write an item and immediately Query a GSI for it with `ConsistentRead=True`. Result?",
+   "options": [
+    "Strongly consistent result",
+    "ValidationException — GSIs support only eventually consistent reads",
+    "Always empty",
+    "Works on on-demand tables only"
+   ],
+   "answer": 1,
+   "explain": "GSIs are asynchronously maintained. Design flows that need read-your-writes against the base table (or an LSI).",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-09",
+   "kind": "decision",
+   "skill": "aws",
+   "title": "DynamoDB vs Aurora",
+   "prompt": "New order service: ~2k writes/s peak, access by order_id and by customer_id+date, and finance wants ad-hoc SQL reporting weekly. Team knows Postgres well. Choose.",
+   "options": [
+    "DynamoDB for everything, Scan for reports",
+    "Aurora Postgres (well-indexed); export/replica for reporting — revisit DynamoDB only if scale/latency needs outgrow it",
+    "DynamoDB + Athena over exports for reports, chosen mainly for resume value",
+    "S3 + Athena only"
+   ],
+   "answer": 1,
+   "explain": "2k writes/s is comfortable for Aurora; access patterns are simple but ad-hoc SQL and team skills favour relational. DynamoDB + export-to-S3/Athena is also defensible if you need its scale — a staff answer names the deciding factors, not a favourite.",
+   "rubric": [
+    "Uses the numbers",
+    "Access patterns + reporting needs",
+    "Team skill / ops cost",
+    "Revisit trigger"
+   ],
+   "target_sec": 90,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-10",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "IAM evaluation",
+   "prompt": "Identity policy allows `s3:*` on the bucket; the bucket policy has an explicit Deny for `s3:DeleteObject` from that role. Can the role delete?",
+   "options": [
+    "Yes — identity policy wins",
+    "No — an explicit Deny always wins",
+    "Only with MFA",
+    "Depends on policy order"
+   ],
+   "answer": 1,
+   "explain": "Explicit deny > explicit allow > implicit deny. Same for SCPs and permission boundaries limiting the max.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-11",
+   "kind": "bug",
+   "skill": "aws",
+   "title": "IAM policy review",
+   "prompt": "This policy is attached to the ingest Lambda role, which only needs to read objects from `ingest-raw` and send to one SQS queue. Click the over-broad lines.",
+   "code": {
+    "lang": "json",
+    "src": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:*\",\n      \"Resource\": \"arn:aws:s3:::ingest-raw/*\"\n    },\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"sqs:*\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"iam:PassRole\",\n      \"Resource\": \"*\"\n    }\n  ]\n}"
+   },
+   "bug_lines": [
+    [
+     6
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     16,
+     17
+    ]
+   ],
+   "explain": "6: needs only `s3:GetObject`. 11–12: should be `sqs:SendMessage` on the one queue ARN. 16–17: `iam:PassRole` on `*` is a privilege-escalation path (pass an admin role to a new resource) and isn't needed at all.",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-12",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "Lambda concurrency knobs",
+   "prompt": "Which setting keeps pre-initialised execution environments warm to cut cold starts?",
+   "options": [
+    "Reserved concurrency",
+    "Provisioned concurrency",
+    "Memory size",
+    "Timeout"
+   ],
+   "answer": 1,
+   "explain": "Reserved concurrency caps/guarantees *capacity* (and can throttle); provisioned keeps instances initialised. SnapStart (Java/Python/.NET) is another cold-start lever.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-13",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "Lambda + SQS partial failures",
+   "prompt": "SQS-triggered Lambda gets batches of 10; one bad message makes the whole batch retry, re-processing 9 good ones. Fix?",
+   "options": [
+    "Batch size 1",
+    "Enable `ReportBatchItemFailures` and return `batchItemFailures` with the failed message IDs",
+    "Catch all exceptions and return success",
+    "Use FIFO"
+   ],
+   "answer": 1,
+   "explain": "Partial batch response retries only the failures; still make processing idempotent. Batch size 1 works but costs throughput.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-14",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "Lambda limits",
+   "prompt": "A re-indexing job takes ~40 minutes. Lambda?",
+   "options": [
+    "Fine with timeout 60 min",
+    "No — max timeout is 15 minutes; use Step Functions to chunk it, or ECS/Fargate/Batch",
+    "Fine with provisioned concurrency",
+    "Only with 10 GB memory"
+   ],
+   "answer": 1,
+   "explain": "Hard 15-minute limit. Chunk + orchestrate, or run a container task.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-15",
+   "kind": "mcq",
+   "skill": "opensearch",
+   "title": "Bulk loading an index",
+   "prompt": "Initial load of 200M docs into a new OpenSearch index is slow. Which settings help most during the load?",
+   "options": [
+    "refresh_interval=1s, replicas=2",
+    "refresh_interval=-1 and number_of_replicas=0 during load, restore after; use _bulk with ~5–15 MB requests",
+    "Force merge after every bulk",
+    "Index docs one by one with refresh=true"
+   ],
+   "answer": 1,
+   "explain": "Refreshes create segments; replicas double indexing work. Turn both down for the load, then restore and let replicas recover from primaries.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-16",
+   "kind": "mcq",
+   "skill": "opensearch",
+   "title": "Shard sizing",
+   "prompt": "AWS guidance for OpenSearch shard size is roughly:",
+   "options": [
+    "1–2 GB",
+    "10–30 GB for search-heavy, 30–50 GB for logs/write-heavy",
+    "200 GB",
+    "As many shards as nodes × 10"
+   ],
+   "answer": 1,
+   "explain": "Too many small shards waste heap/cluster-state; huge shards slow recovery. Also watch shards per GiB of JVM heap.",
+   "target_sec": 15,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-17",
+   "kind": "mcq",
+   "skill": "opensearch",
+   "title": "HNSW knobs",
+   "prompt": "In a k-NN HNSW index, raising `ef_search` mainly…",
+   "options": [
+    "Reduces memory",
+    "Improves recall at the cost of query latency",
+    "Speeds up indexing",
+    "Changes the vector dimension"
+   ],
+   "answer": 1,
+   "explain": "`m` and `ef_construction` affect graph build (memory, index time, recall ceiling); `ef_search` trades query latency for recall. Measure recall@k against exact search.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-18",
+   "kind": "short",
+   "skill": "opensearch",
+   "title": "Hybrid score normalisation",
+   "prompt": "BM25 scores range 0–40, cosine k-NN scores 0–1. How do you combine them in OpenSearch hybrid search so neither dominates?",
+   "model_answer": "Use a `hybrid` query with a search pipeline containing the `normalization-processor`: normalize each sub-query's scores (e.g. `min_max` or `l2`), then combine (`arithmetic_mean` with weights like [0.3, 0.7], or `harmonic_mean`/`geometric_mean`). Newer versions also offer RRF (rank-based) which avoids score scales entirely.\nTune weights offline against a judged query set (nDCG@10 / recall@k), not by eyeballing.",
+   "rubric": [
+    "Hybrid query + search pipeline",
+    "Normalization technique named",
+    "Weighted combination",
+    "Mentions RRF as rank-based alternative",
+    "Offline evaluation to tune"
+   ],
+   "target_sec": 120,
+   "difficulty": 3,
+   "day": 4
+  },
+  {
+   "id": "d4-19",
+   "kind": "decision",
+   "skill": "aws",
+   "title": "Exactly-once-ish consumer",
+   "prompt": "SNS → SQS → worker writes a ledger entry. Duplicates appear a few times a day. Fix?",
+   "options": [
+    "Switch to FIFO everywhere",
+    "Dedupe at the consumer: conditional put of the message/event ID (`attribute_not_exists(pk)`) in the same write as the ledger entry, or a unique constraint",
+    "Lower the visibility timeout",
+    "Delete messages before processing"
+   ],
+   "answer": 1,
+   "explain": "At-least-once delivery is the contract; idempotency at the sink is the fix. FIFO dedup only covers 5 minutes and one queue.",
+   "rubric": [
+    "Accepts at-least-once",
+    "Idempotent sink keyed by event ID",
+    "Atomic with the business write"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-20",
+   "kind": "lab",
+   "skill": "aws",
+   "title": "Queue + DLQ in under 3 minutes",
+   "prompt": "Against the local AWS emulator, create `orders-dlq` and `orders` where `orders` redrives to the DLQ after 3 receives and has a 120s visibility timeout. Use the CLI only, from memory.\n    Shortcut: `alias awsl='aws --endpoint-url http://localhost:4566 --region us-east-1'`.",
+   "verify": "aws --endpoint-url http://localhost:4566 --region us-east-1 sqs get-queue-attributes --queue-url $(aws --endpoint-url http://localhost:4566 --region us-east-1 sqs get-queue-url --queue-name orders --query QueueUrl --output text) --attribute-names RedrivePolicy VisibilityTimeout\n# expect maxReceiveCount 3 and the DLQ ARN, VisibilityTimeout 120",
+   "rubric": [
+    "DLQ created first",
+    "Got the DLQ ARN",
+    "RedrivePolicy JSON correct",
+    "VisibilityTimeout 120",
+    "Under 3 minutes"
+   ],
+   "model_answer": "aws --endpoint-url http://localhost:4566 --region us-east-1 sqs create-queue --queue-name orders-dlq\nDLQ_ARN=$(aws --endpoint-url http://localhost:4566 --region us-east-1 sqs get-queue-attributes --queue-url $(aws --endpoint-url http://localhost:4566 --region us-east-1 sqs get-queue-url --queue-name orders-dlq --query QueueUrl --output text) --attribute-names QueueArn --query Attributes.QueueArn --output text)\ncat > attrs.json <<EOF\n{\"VisibilityTimeout\":\"120\",\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"$DLQ_ARN\\\",\\\"maxReceiveCount\\\":\\\"3\\\"}\"}\nEOF\naws --endpoint-url http://localhost:4566 --region us-east-1 sqs create-queue --queue-name orders --attributes file://attrs.json",
+   "target_sec": 180,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-21",
+   "kind": "lab",
+   "skill": "aws",
+   "title": "Prove the DLQ works",
+   "prompt": "Send one message to `orders`, receive it 4 times *without deleting* (use `--visibility-timeout 0` on receive to skip waiting), then show it in `orders-dlq`.",
+   "verify": "aws --endpoint-url http://localhost:4566 --region us-east-1 sqs receive-message --queue-url $(aws --endpoint-url http://localhost:4566 --region us-east-1 sqs get-queue-url --queue-name orders-dlq --query QueueUrl --output text)",
+   "rubric": [
+    "Understood receives drive redrive (not errors)",
+    "Message visible in DLQ"
+   ],
+   "model_answer": "Q=$(aws --endpoint-url http://localhost:4566 --region us-east-1 sqs get-queue-url --queue-name orders --query QueueUrl --output text)\naws --endpoint-url http://localhost:4566 --region us-east-1 sqs send-message --queue-url $Q --message-body poison\nfor i in 1 2 3 4; do aws --endpoint-url http://localhost:4566 --region us-east-1 sqs receive-message --queue-url $Q --visibility-timeout 0; done",
+   "target_sec": 180,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-22",
+   "kind": "lab",
+   "skill": "aws",
+   "title": "Idempotent writes with DynamoDB",
+   "prompt": "Create table `ledger` (PK `event_id` string, on-demand). Put item `evt-1` with `attribute_not_exists(event_id)`; run the same put again and observe the failure. That failure *is* your dedupe signal.",
+   "verify": "aws --endpoint-url http://localhost:4566 --region us-east-1 dynamodb put-item --table-name ledger --item '{\"event_id\":{\"S\":\"evt-1\"},\"amount\":{\"N\":\"10\"}}' --condition-expression 'attribute_not_exists(event_id)'\n# second run must fail with ConditionalCheckFailedException",
+   "rubric": [
+    "Table with correct key schema",
+    "Conditional put",
+    "Saw ConditionalCheckFailedException",
+    "Can explain how a consumer treats it as 'already done'"
+   ],
+   "model_answer": "aws --endpoint-url http://localhost:4566 --region us-east-1 dynamodb create-table --table-name ledger --attribute-definitions AttributeName=event_id,AttributeType=S --key-schema AttributeName=event_id,KeyType=HASH --billing-mode PAY_PER_REQUEST",
+   "target_sec": 300,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-23",
+   "kind": "lab",
+   "skill": "aws",
+   "title": "S3 versioning + presigned URL",
+   "prompt": "Create bucket `reports`, enable versioning, upload `a.txt` twice with different content, list both versions, then generate a 5-minute presigned GET URL and fetch it with curl.",
+   "verify": "aws --endpoint-url http://localhost:4566 --region us-east-1 s3api list-object-versions --bucket reports --prefix a.txt --query 'Versions[].VersionId'\ncurl -s \"$( aws --endpoint-url http://localhost:4566 --region us-east-1 s3 presign s3://reports/a.txt --expires-in 300 )\"",
+   "rubric": [
+    "Versioning enabled",
+    "Two versions listed",
+    "Presigned URL works"
+   ],
+   "model_answer": "aws --endpoint-url http://localhost:4566 --region us-east-1 s3 mb s3://reports\naws --endpoint-url http://localhost:4566 --region us-east-1 s3api put-bucket-versioning --bucket reports --versioning-configuration Status=Enabled\necho v1 > a.txt && aws --endpoint-url http://localhost:4566 --region us-east-1 s3 cp a.txt s3://reports/a.txt\necho v2 > a.txt && aws --endpoint-url http://localhost:4566 --region us-east-1 s3 cp a.txt s3://reports/a.txt",
+   "target_sec": 300,
+   "difficulty": 2,
+   "day": 4
+  },
+  {
+   "id": "d4-24",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: ingest pipeline",
+   "mr": "aws-ingest-pipeline",
+   "prompt": "Open `drills/aws-ingest-pipeline` MR in GitLab and review. Tick what you caught.",
+   "rubric": [
+    "Message deleted before processing",
+    "Visibility timeout shorter than processing time",
+    "No DLQ / redrive policy",
+    "boto3 client created per message",
+    "Wildcard IAM policy",
+    "DynamoDB Scan in the hot path",
+    "Hard-coded credentials / region",
+    "No retry backoff on throttling"
+   ],
+   "explain": "All present. Delete-before-process + no DLQ means silent data loss.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 4
+  },
+  {
+   "id": "d4-25",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Why jitter?",
+   "prompt": "Why add jitter to exponential backoff?",
+   "options": [
+    "To make retries faster",
+    "To spread retries of many clients so they don't hit the recovering service in synchronised waves",
+    "AWS requires it",
+    "To reduce log volume"
+   ],
+   "answer": 1,
+   "explain": "Without jitter, all clients that failed together retry together (thundering herd). 'Full jitter' = random(0, base·2^n).",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 4
+  },
+  {
+   "id": "d4-26",
+   "kind": "mcq",
+   "skill": "aws",
+   "title": "Lambda in a VPC can't reach S3",
+   "prompt": "A Lambda in private subnets (no NAT) times out calling S3 and DynamoDB. Cheapest fix?",
+   "options": [
+    "Public IP on the Lambda",
+    "Gateway VPC endpoints for S3 and DynamoDB (route-table based, no hourly charge)",
+    "Interface endpoints for both",
+    "Move Lambda to a public subnet"
+   ],
+   "answer": 1,
+   "explain": "Gateway endpoints exist only for S3 and DynamoDB and are free; other services need interface endpoints or a NAT gateway.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 4
+  }
+ ]
+}

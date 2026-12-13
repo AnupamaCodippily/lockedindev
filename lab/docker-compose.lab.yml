@@ -1,0 +1,78 @@
+# DevLockIn drill lab: a real GitLab for MR reviews, a local AWS emulator,
+# and a Redis + Celery playground.
+#
+#   node lab/lab.mjs up      # start everything, create token, seed MRs
+#   node lab/lab.mjs status
+#   node lab/lab.mjs down
+#
+# GitLab needs ~4 GB RAM and 3-5 minutes on first boot.
+name: devlockin-lab
+
+services:
+  gitlab:
+    image: ${GITLAB_IMAGE:-gitlab/gitlab-ce:18.10.1-ce.0}
+    container_name: devlockin-gitlab
+    hostname: gitlab.local
+    shm_size: 256m
+    restart: unless-stopped
+    ports:
+      - "${GITLAB_PORT:-8929}:8929"
+      - "${GITLAB_SSH_PORT:-2224}:22"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://localhost:${GITLAB_PORT:-8929}'
+        gitlab_rails['gitlab_shell_ssh_port'] = ${GITLAB_SSH_PORT:-2224}
+        gitlab_rails['initial_root_password'] = '${GITLAB_ROOT_PASSWORD:-LockIn-Lab-2026!x}'
+        gitlab_rails['usage_ping_enabled'] = false
+        # Keep it light for a laptop.
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 5
+        prometheus_monitoring['enable'] = false
+        gitlab_kas['enable'] = false
+        registry['enable'] = false
+    volumes:
+      - gitlab_config:/etc/gitlab
+      - gitlab_logs:/var/log/gitlab
+      - gitlab_data:/var/opt/gitlab
+
+  # LocalStack's free image now needs an account + token (since March 2026),
+  # so the lab uses Moto server: open source, no account, same CLI workflow.
+  # Swap in another emulator via AWS_EMULATOR_IMAGE if you prefer.
+  aws:
+    image: ${AWS_EMULATOR_IMAGE:-motoserver/moto:5.1.22}
+    container_name: devlockin-aws
+    restart: unless-stopped
+    environment:
+      MOTO_PORT: "4566"
+    ports:
+      - "4566:4566"
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: devlockin-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Two single-process workers so prefetch starvation is visible (drill d3-21).
+  worker:
+    build: ./celery-playground
+    environment:
+      BROKER_URL: redis://redis:6379/0
+      ACKS_LATE: ${ACKS_LATE:-0}
+      CELERY_ARGS: ${CELERY_ARGS:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+
+volumes:
+  gitlab_config:
+  gitlab_logs:
+  gitlab_data:

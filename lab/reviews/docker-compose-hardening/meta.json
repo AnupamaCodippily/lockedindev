@@ -1,0 +1,6 @@
+{
+  "slug": "docker-compose-hardening",
+  "title": "Containerise notes-api for local + staging",
+  "branch": "feat/containerise",
+  "description": "Hey! Added Docker + compose so we can run everything with one command \ud83c\udf89\n\n- Dockerfile for the API\n- compose with Postgres\n- mounted the docker socket so the API can spin up sandbox containers for the new 'run snippet' feature\n\nTested locally, works on my machine. Would love a quick approve so I can demo tomorrow \ud83d\ude4f"
+}

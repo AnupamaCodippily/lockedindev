@@ -10,6 +10,7 @@ from .config import FRONTEND_ORIGINS
 from .routers import (
     calendar,
     chat,
+    drills,
     feed,
     flashcards,
     goals,
@@ -56,6 +57,7 @@ app.include_router(inbox.router)
 app.include_router(flashcards.router)
 app.include_router(quizzes.router)
 app.include_router(jobs.router)
+app.include_router(drills.router)
 
 
 @app.get("/")

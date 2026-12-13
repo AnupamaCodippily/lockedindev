@@ -355,3 +355,53 @@ h3 { margin-top: 22px; }
 .opt.wrong { border-color: var(--err); background: rgba(248, 81, 73, 0.1); }
 .opt .tag { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--muted); }
 .result-expl { margin-top: 8px; }
+
+/* ---- Drills ---- */
+.drill-tabs { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.drill-tabs .seg.active, .agent-switch .seg.active { background: var(--accent); color: #12130f; }
+.day-card.today { border-color: var(--accent); }
+.day-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.bar { height: 6px; background: var(--panel-2); border-radius: 999px; margin: 10px 0 6px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--ok); }
+.big-number { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.drill-card { max-width: 980px; }
+.drill-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.drill-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.drill-title { margin: 12px 0 6px; font-size: 20px; }
+.timer { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ok); }
+.timer.late { color: var(--warn); }
+.timer.over { color: var(--err); }
+.kind-bug { color: var(--err); } .kind-review { color: #58a6ff; } .kind-lab { color: var(--ok); }
+.kind-decision { color: var(--accent); } .kind-config { color: var(--warn); }
+.code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 0; overflow-x: auto; font-size: 13px; line-height: 1.5; white-space: pre; }
+pre.code-block:not(:has(.code-line)) { padding: 10px 14px; }
+.code-line { display: flex; gap: 12px; padding: 0 12px; border-left: 3px solid transparent; }
+.code-block.clickable .code-line { cursor: pointer; }
+.code-block.clickable .code-line:hover { background: var(--panel-2); }
+.code-line .ln { color: var(--muted); min-width: 22px; text-align: right; user-select: none; }
+.code-line.picked { background: rgba(224, 122, 75, 0.15); border-left-color: var(--accent); }
+.code-line.is-bug { background: rgba(63, 185, 80, 0.15); border-left-color: var(--ok); }
+.code-line.false-pos { background: rgba(248, 81, 73, 0.15); border-left-color: var(--err); }
+.options { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.option { display: flex; gap: 12px; align-items: flex-start; text-align: left; margin: 0; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-weight: 500; }
+.option.picked { border-color: var(--accent); }
+.option.right { border-color: var(--ok); background: rgba(63, 185, 80, 0.12); }
+.option.wrong { border-color: var(--err); background: rgba(248, 81, 73, 0.12); }
+.option:disabled { opacity: 1; cursor: default; }
+.opt-key { font-weight: 800; color: var(--muted); min-width: 14px; }
+.drill-draft { width: 100%; margin-top: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.rubric { display: flex; flex-direction: column; gap: 4px; }
+.rubric-row { display: flex; gap: 10px; align-items: flex-start; margin: 0; color: var(--text); font-weight: 500; font-size: 14px; cursor: pointer; }
+.rubric-row input { width: auto; margin-top: 3px; }
+.result { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); }
+.result.clean { border-color: var(--ok); }
+.result.ok { border-color: var(--warn); }
+.result.miss { border-color: var(--err); }
+.result-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.drill-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 14px; }
+.drill-actions button { margin-top: 0; }
+.drill-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.drill-table th, .drill-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.drill-table td.bad { color: var(--warn); font-weight: 700; }
+.ghost-link { color: var(--muted); font-size: 14px; }

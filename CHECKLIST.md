@@ -44,6 +44,9 @@ Turn it from "a chat box" into a system that remembers you and drives daily prac
       attempt history/best score); wrong answers auto-become flashcards
 - [x] Export chat → flashcards (Drake/Professor) / → quiz (Professor); Drake 💡 → interests
 - [ ] Built-in LeetCode-style problem runner with AI feedback (basic tier)
+- [x] **Drills**: zero-token timed practice (mcq / bug-spot / decision / written / MR review / lab),
+      redo queue (wrong or >1.5× target until 2 clean runs), speed rounds, per-skill speed index, CSV export
+- [x] Drill lab: local GitLab with seeded MRs, Moto AWS emulator, Redis + Celery playground (`node lab/lab.mjs up`)
 - [x] Calendar (agenda view) for reminders, meetings, sync-ups, sessions
 - [x] Agents can act on the calendar (tool use): Coach & Professor schedule/list events
 - [ ] Reminders surface as notifications / due-soon badges

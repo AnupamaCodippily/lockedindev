@@ -6,6 +6,11 @@ and open each feature in the browser.
 
 **What's inside**
 
+- **Drills ⏱ (zero tokens)** — a timed practice loop for senior/staff work: spot bugs, make
+  calls, write configs from memory, review real merge requests in a local GitLab, and run
+  AWS labs against a local emulator. Wrong or slow answers come back until they're right
+  *and* fast. Ships with a 5-day, 131-item set. See [`drills/`](./drills/README.md) and
+  [`lab/`](./lab/README.md). No API key needed.
 - **Chat with a cast of agents** — Coach (blunt mentor), Professor (papers/explainer),
   Davey 🤓 (nerdy friend), Juno 🐣 (junior whose code you review), Drake 🐉 (principal who
   sends daily architecture challenges).

@@ -1,0 +1,529 @@
+{
+ "day": 5,
+ "theme": "Staff gauntlet: contention, incidents, decisions",
+ "items": [
+  {
+   "id": "d5-01",
+   "kind": "short",
+   "skill": "systems",
+   "title": "Latency incident triage",
+   "prompt": "10 minutes after a deploy, p99 goes 80 ms → 2 s, error rate slightly up, CPU *down*. You're on call. What do you do in the first 15 minutes, in order?",
+   "model_answer": "1. Mitigate first: roll back the deploy (or flip the feature flag) — don't debug in prod while users burn. Announce in the incident channel.\n2. Confirm recovery on the dashboards (p99, errors, saturation).\n3. Then diagnose with the bad version on a canary/staging: low CPU + high latency = waiting, not computing → lock contention, pool exhaustion, a slow/new downstream call, missing timeout, N+1 added.\n4. Evidence: thread dumps / py-spy, pool metrics, traces showing where time goes, diff of the deploy (config + deps, not just code).\n5. Write up timeline + follow-ups (missing alert? canary would have caught it?).",
+   "rubric": [
+    "Rollback/mitigate first",
+    "Communicates",
+    "Low CPU ⇒ waiting (locks/pools/IO)",
+    "Uses traces/dumps/metrics",
+    "Checks config/deps diff, postmortem"
+   ],
+   "target_sec": 150,
+   "difficulty": 3,
+   "day": 5
+  },
+  {
+   "id": "d5-02",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Little's Law",
+   "prompt": "A service handles 400 req/s with mean latency 250 ms. Average number of in-flight requests?",
+   "options": [
+    "40",
+    "100",
+    "160",
+    "1,600"
+   ],
+   "answer": 1,
+   "explain": "L = λ × W = 400 × 0.25 = 100. Use it to size thread pools and connection pools.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-03",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Pool math",
+   "prompt": "Every request holds a DB connection for 50 ms. Hikari pool = 10. Max sustainable DB-bound throughput per instance?",
+   "options": [
+    "50 rps",
+    "200 rps",
+    "500 rps",
+    "2,000 rps"
+   ],
+   "answer": 1,
+   "explain": "Each connection serves 1/0.05 = 20 req/s → 10 × 20 = 200 rps. Past that, requests queue for connections and latency climbs.",
+   "target_sec": 30,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-04",
+   "kind": "bug",
+   "skill": "java",
+   "title": "Global lock",
+   "prompt": "Under load, p99 is high and throughput stops scaling with more threads. Click the line causing it.",
+   "code": {
+    "lang": "java",
+    "src": "@Service\npublic class TokenService {\n    private final Object lock = new Object();\n    private String token;\n    private Instant expiry = Instant.EPOCH;\n\n    public String token() {\n        synchronized (lock) {\n            if (Instant.now().isAfter(expiry)) {\n                var t = authClient.fetchToken();   // ~50ms HTTP call\n                token = t.value();\n                expiry = t.expiresAt();\n            }\n            return token;\n        }\n    }\n}"
+   },
+   "bug_lines": [
+    [
+     8
+    ]
+   ],
+   "explain": "Every request takes the same lock even when the token is valid, so all requests serialise; at expiry, everyone queues behind a 50 ms HTTP call made while holding the lock. Read a volatile token on the fast path and lock only to refresh (or refresh asynchronously before expiry).",
+   "target_sec": 45,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-05",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Contention signature",
+   "prompt": "Which combination most strongly suggests lock or pool contention rather than a CPU problem?",
+   "options": [
+    "High CPU, high latency",
+    "Low CPU, high latency, many threads BLOCKED/WAITING",
+    "High GC, low latency",
+    "High network, low latency"
+   ],
+   "answer": 1,
+   "explain": "If nothing is computing and things are slow, work is waiting on something: a lock, a pool, a downstream.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-06",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Retry storm",
+   "prompt": "Downstream slows; your 3 layers each retry 3 times. Load on the downstream at worst?",
+   "options": [
+    "3×",
+    "9×",
+    "27×",
+    "Unchanged"
+   ],
+   "answer": 2,
+   "explain": "Retries multiply per layer (3³ = 27). Retry at one layer only, with budgets and backoff, plus a circuit breaker.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-07",
+   "kind": "decision",
+   "skill": "systems",
+   "title": "Cache stampede",
+   "prompt": "A hot key (homepage config) expires every 60 s; at expiry 3,000 requests hit the DB at once. Fix?",
+   "options": [
+    "Shorter TTL",
+    "Single-flight / request coalescing (one refresher, others serve stale) + early probabilistic refresh",
+    "Bigger DB",
+    "Disable the cache"
+   ],
+   "answer": 1,
+   "explain": "Stale-while-revalidate and a per-key lock (or probabilistic early expiration) collapse N misses into 1 fetch.",
+   "rubric": [
+    "Names stampede/dogpile",
+    "Single-flight or lock",
+    "Serve stale during refresh"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-08",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Cache-aside race",
+   "prompt": "Cache-aside: on write you `UPDATE db` then `SET cache = new`. Two concurrent writers. Risk?",
+   "options": [
+    "None",
+    "Cache can end up with the older value if the SETs land out of order; prefer DELETE cache after DB write (+ short TTL)",
+    "DB deadlock",
+    "Cache memory blowup"
+   ],
+   "answer": 1,
+   "explain": "Deleting on write lets the next read repopulate from the source of truth. There's still a smaller race (read of old value repopulating after delete) — TTLs bound it.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-09",
+   "kind": "decision",
+   "skill": "systems",
+   "title": "Sync vs async",
+   "prompt": "Order service calls the email service synchronously; when email is slow, checkout fails. What do you propose?",
+   "options": [
+    "Add retries to the HTTP call",
+    "Publish an OrderPlaced event (outbox → queue); email consumes asynchronously; checkout no longer depends on email availability",
+    "Increase the email service's replicas",
+    "Put email in the same deployable"
+   ],
+   "answer": 1,
+   "explain": "Email isn't on the critical path of taking money. Decouple with a durable queue; use an outbox so the event isn't lost if the publish fails after commit.",
+   "rubric": [
+    "Critical path reasoning",
+    "Outbox for atomicity",
+    "Consumer idempotency"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-10",
+   "kind": "decision",
+   "skill": "opensearch",
+   "title": "New vector DB?",
+   "prompt": "A team wants to add a dedicated vector database alongside your existing OpenSearch k-NN cluster for a new RAG feature (5M chunks). Your call?",
+   "options": [
+    "Yes — specialised tools are always better",
+    "Default to the existing OpenSearch (ops, security, backups, hybrid search already solved); adopt a new store only if measured requirements (latency, recall, cost, filtering) aren't met — write down those criteria",
+    "No — never add new infrastructure",
+    "Let each team pick its own"
+   ],
+   "answer": 1,
+   "explain": "Staff-level answer: cost of a new datastore is operational (on-call, upgrades, security reviews), not just licensing. 5M vectors is well within OpenSearch range. Decide with explicit criteria and a benchmark.",
+   "rubric": [
+    "Considers ops/total cost",
+    "Uses scale numbers",
+    "Explicit adoption criteria",
+    "Benchmark before committing"
+   ],
+   "target_sec": 90,
+   "difficulty": 3,
+   "day": 5
+  },
+  {
+   "id": "d5-11",
+   "kind": "short",
+   "skill": "opensearch",
+   "title": "Embedding model migration plan",
+   "prompt": "Outline how you'd migrate a production OpenSearch index from one embedding model (1024-d) to another (1536-d) with zero downtime and a safe rollback.",
+   "model_answer": "- New index (new mapping/dimension) behind an alias; the old index keeps serving.\n- Backfill: batch re-embed all docs into the new index (rate-limited, resumable). Dual-write new/updated docs to both indices during the window (or replay a change log after backfill).\n- Evaluate before switching: offline judged set (recall@k / nDCG), then shadow traffic or an A/B on a slice; also latency and cost.\n- Cut over by atomically swapping the alias. Query side must embed with the matching model — version the model with the index.\n- Rollback = swap alias back (keep old index + dual writes for a few days). Then delete old.",
+   "rubric": [
+    "New index + alias",
+    "Backfill + dual-write",
+    "Offline + online evaluation",
+    "Query embedding model tied to index version",
+    "Alias swap rollback"
+   ],
+   "target_sec": 180,
+   "difficulty": 3,
+   "day": 5
+  },
+  {
+   "id": "d5-12",
+   "kind": "mcq",
+   "skill": "opensearch",
+   "title": "Reindex without downtime",
+   "prompt": "What makes an index cutover atomic for clients?",
+   "options": [
+    "Deleting the old index first",
+    "Pointing clients at an alias and swapping it in one `_aliases` request (remove+add)",
+    "Restarting the cluster",
+    "Using _reindex with wait_for_completion"
+   ],
+   "answer": 1,
+   "explain": "Clients never reference physical index names; the alias action list is applied atomically.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-13",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Zero-downtime column rename",
+   "prompt": "Rename `users.fullname` → `display_name` with rolling deploys. Right sequence?",
+   "options": [
+    "Rename column, deploy code",
+    "Expand/contract: add new column → write both → backfill → read new → stop writing old → drop old",
+    "Deploy code that reads both, then rename",
+    "Do it in one migration during low traffic"
+   ],
+   "answer": 1,
+   "explain": "During a rolling deploy old and new code run together; every step must be compatible with both.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-14",
+   "kind": "bug",
+   "skill": "java",
+   "title": "Lost update",
+   "prompt": "Two concurrent `addPoints` calls for the same user sometimes lose one. Click the cause.",
+   "code": {
+    "lang": "java",
+    "src": "@Transactional\npublic void addPoints(long userId, int pts) {\n    User u = userRepo.findById(userId).orElseThrow();\n    int current = u.getPoints();\n    u.setPoints(current + pts);\n    userRepo.save(u);\n}"
+   },
+   "bug_lines": [
+    [
+     3,
+     4,
+     5
+    ]
+   ],
+   "explain": "Read-modify-write at READ COMMITTED: both read 100, both write 100+pts. Use an atomic `UPDATE users SET points = points + :pts WHERE id = :id`, `@Version` optimistic locking with retry, or `SELECT ... FOR UPDATE`.",
+   "target_sec": 40,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-15",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Deadlock in Postgres",
+   "prompt": "Transfer A→B locks A then B; transfer B→A locks B then A. Occasional `deadlock detected`. Fix?",
+   "options": [
+    "Increase lock_timeout",
+    "Always lock rows in a consistent order (e.g. ascending id), and retry on deadlock errors",
+    "Use READ UNCOMMITTED",
+    "Bigger connection pool"
+   ],
+   "answer": 1,
+   "explain": "Consistent lock ordering removes the cycle. Postgres resolves deadlocks by aborting one tx, so retry logic is still needed.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-16",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Idempotency keys",
+   "prompt": "Client retries `POST /payments` after a timeout. How do you prevent a double charge?",
+   "options": [
+    "Ask clients not to retry",
+    "Client sends an Idempotency-Key; server stores key → result atomically and returns the stored result for repeats",
+    "Use PUT instead of POST",
+    "Rate limit the endpoint"
+   ],
+   "answer": 1,
+   "explain": "The key must be stored in the same transaction as the side effect (or before it, with a state), and conflicting payloads with the same key rejected.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-17",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: search indexer",
+   "mr": "search-indexer-contention",
+   "prompt": "Open `drills/search-indexer-contention` MR. Timebox: 15 minutes. Tick what you caught.",
+   "rubric": [
+    "synchronized around network IO (bulk request)",
+    "Unbounded executor queue (OOM under backlog)",
+    "refresh=true on every write",
+    "No real batching: a bulk request per doc (flush on every add)",
+    "Bulk builder reused on retry (builders are single-use) / infinite retry loop",
+    "Retry without backoff/jitter",
+    "Partial bulk failures ignored (errors flag not checked)",
+    "Indexing directly into physical index name instead of alias",
+    "No metrics around queue depth / failures"
+   ],
+   "explain": "All present. Partial bulk failures are the silent one: `_bulk` returns 200 even when items fail.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 5
+  },
+  {
+   "id": "d5-18",
+   "kind": "decision",
+   "skill": "systems",
+   "title": "Rolling out a risky change",
+   "prompt": "You're changing the ranking function for all search traffic. How do you ship?",
+   "options": [
+    "Merge Friday evening when traffic is low",
+    "Behind a flag; offline eval → 1% canary with SLO + relevance guardrails (latency, zero-result rate, CTR) → ramp; instant flag-off rollback",
+    "Ship to everyone and watch dashboards",
+    "Ask QA to sign off and ship"
+   ],
+   "answer": 1,
+   "explain": "Decouple deploy from release; ramp with guardrail metrics that would actually catch a regression.",
+   "rubric": [
+    "Feature flag",
+    "Staged ramp",
+    "Guardrail metrics named",
+    "Fast rollback"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-19",
+   "kind": "short",
+   "skill": "systems",
+   "title": "SLO math",
+   "prompt": "Your SLO is 99.9% availability over 30 days. How much downtime budget is that, and what do you do when 70% is burned in week 1?",
+   "model_answer": "0.1% of 30 days = 0.001 × 43,200 min = 43.2 minutes.\n70% burned in week 1: freeze risky launches (per error-budget policy), focus on reliability work from the burn's causes, tighten change controls (canaries), and alert on burn *rate* (multi-window) rather than raw errors.",
+   "rubric": [
+    "~43 minutes",
+    "Error budget policy / freeze",
+    "Burn-rate alerting"
+   ],
+   "target_sec": 90,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-20",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "Unbounded executor",
+   "prompt": "`Executors.newFixedThreadPool(8)` receives work faster than it processes. What happens eventually?",
+   "options": [
+    "Tasks are rejected",
+    "The unbounded LinkedBlockingQueue grows until OOM, with latency rising long before",
+    "It adds threads",
+    "It blocks the submitter"
+   ],
+   "answer": 1,
+   "explain": "Use a `ThreadPoolExecutor` with a bounded queue and a policy (CallerRunsPolicy for backpressure, or reject and shed load).",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-21",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Measuring latency",
+   "prompt": "Your load tool reports p99 = 40 ms, but users see multi-second stalls. A likely measurement flaw?",
+   "options": [
+    "Using p99 instead of mean",
+    "Coordinated omission — a closed-loop generator stops sending while the system stalls, so stalls are under-sampled",
+    "Too many requests",
+    "Clock skew"
+   ],
+   "answer": 1,
+   "explain": "Use open-loop / constant-rate load (wrk2, k6 constant-arrival-rate) and HDR histograms.",
+   "target_sec": 25,
+   "difficulty": 3,
+   "day": 5
+  },
+  {
+   "id": "d5-22",
+   "kind": "decision",
+   "skill": "systems",
+   "title": "Tech debt vs features",
+   "prompt": "PM asks why you want 2 sprints for 'refactoring the indexer'. Best framing?",
+   "options": [
+    "It's best practice",
+    "Quantify: incidents/on-call hours it caused, lead time for indexing features, failure rate — and propose scoped milestones with measurable outcomes",
+    "Engineers are unhappy",
+    "Do it secretly inside feature work"
+   ],
+   "answer": 1,
+   "explain": "Translate debt into cost the business already feels, then make it incremental and measurable.",
+   "rubric": [
+    "Numbers from incidents/lead time",
+    "Scoped milestones",
+    "Outcome metric"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-23",
+   "kind": "short",
+   "skill": "systems",
+   "title": "Reviewing a design doc",
+   "prompt": "A junior's design doc for a new ingestion service lands on your desk. List the five questions you ask first.",
+   "model_answer": "1. What are the numbers? (throughput, payload size, growth, latency targets)\n2. What happens when each dependency is slow/down? (timeouts, retries, backpressure, DLQ)\n3. Who owns the data and what's the source of truth? (consistency, idempotency, replays)\n4. How do we deploy and roll back, including data/schema changes?\n5. How will we know it's working? (metrics, alerts, SLO, dashboards)\nBonus: what did you consider and reject, and why? Cost?",
+   "rubric": [
+    "Scale numbers",
+    "Failure modes",
+    "Data ownership/consistency",
+    "Rollout/rollback",
+    "Observability",
+    "Alternatives considered"
+   ],
+   "target_sec": 120,
+   "difficulty": 2,
+   "day": 5
+  },
+  {
+   "id": "d5-24",
+   "kind": "mcq",
+   "skill": "systems",
+   "title": "Consistent hashing",
+   "prompt": "Why use consistent hashing for a cache cluster instead of `hash(key) % N`?",
+   "options": [
+    "Faster hash function",
+    "Adding/removing a node remaps only ~1/N of keys instead of nearly all",
+    "Better security",
+    "Guarantees even load without virtual nodes"
+   ],
+   "answer": 1,
+   "explain": "With modulo, changing N reshuffles almost everything → cache cold-start storm. Virtual nodes smooth the distribution.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-25",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "Speed recall: which setting?",
+   "prompt": "Celery: long tasks get duplicated on Redis after exactly one hour. Setting?",
+   "options": [
+    "task_time_limit",
+    "broker_transport_options visibility_timeout",
+    "result_expires",
+    "worker_prefetch_multiplier"
+   ],
+   "answer": 1,
+   "explain": "Raise visibility_timeout above the longest task/ETA.",
+   "target_sec": 10,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-26",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "Speed recall: proxy rule",
+   "prompt": "@Transactional, @Async, @Cacheable all fail in the same situation. Which?",
+   "options": [
+    "On public methods",
+    "When called via `this` from the same class",
+    "On interfaces",
+    "In tests"
+   ],
+   "answer": 1,
+   "explain": "All proxy-based. Call through another bean.",
+   "target_sec": 10,
+   "difficulty": 1,
+   "day": 5
+  },
+  {
+   "id": "d5-27",
+   "kind": "lab",
+   "skill": "review",
+   "title": "Full staff loop",
+   "prompt": "Pick the MR you scored worst on this week. Without looking at the key:\n    1. Write the review as GitLab comments (severity-tagged: blocker / should / nit).\n    2. Write a 5-line summary comment a busy lead would read: what's risky, what must change before merge, what can be a follow-up.\n    3. Push a fix for the single worst issue.\n    Timebox 25 minutes.",
+   "verify": "Compare your comments to the rubric in the original review drill.",
+   "rubric": [
+    "Severity-tagged comments",
+    "Summary for the lead",
+    "Fixed the top issue",
+    "Within 25 minutes"
+   ],
+   "model_answer": "",
+   "target_sec": 1500,
+   "difficulty": 3,
+   "day": 5
+  }
+ ]
+}

@@ -176,6 +176,77 @@ export interface CalendarEvent {
   created_by: string;
 }
 
+// ---- Drills (zero-token timed practice) ----
+export type DrillKind = "mcq" | "decision" | "bug" | "short" | "config" | "review" | "lab";
+export type DrillMode = "day" | "speed" | "redo";
+
+export interface DrillItem {
+  id: string;
+  day: number;
+  kind: DrillKind;
+  skill: string;
+  title: string;
+  prompt: string;
+  target_sec: number;
+  difficulty: number;
+  options?: string[];
+  code?: { lang: string; src: string };
+  rubric?: string[];
+  mr?: string;
+  verify?: string;
+}
+
+export interface DrillResult {
+  correct: boolean;
+  score: number;
+  ratio: number;
+  slow: boolean;
+  clean: boolean;
+  points: number;
+  verdict: string;
+  found?: number;
+  total?: number;
+  false_positives?: number;
+  checked?: number;
+  reveal: {
+    answer?: number;
+    bug_lines?: number[][];
+    explain?: string;
+    model_answer?: string;
+  };
+  state: { seen: number; clean_streak: number; redo: boolean; best_ratio: number | null };
+}
+
+export interface DrillDay {
+  day: number;
+  theme: string;
+  total: number;
+  done: number;
+  clean: number;
+}
+
+export interface DrillMeta {
+  today_day: number;
+  days: DrillDay[];
+  redo_count: number;
+  skills: string[];
+  lab: { gitlab: string; group: string; aws: string };
+}
+
+export interface DrillStats {
+  today_day: number;
+  started_on: string;
+  total_items: number;
+  attempts: number;
+  points: number;
+  redo_count: number;
+  streak_days: number;
+  skills: { skill: string; attempts: number; accuracy: number; speed_index: number | null; redo: number }[];
+  days: DrillDay[];
+  history: { date: string; attempts: number; points: number; correct: number }[];
+  slowest: { id: string; title: string; skill: string; best_ratio: number }[];
+}
+
 export const api = {
   health: () => req<HealthResponse>("/health"),
 
@@ -298,4 +369,19 @@ export const api = {
     }),
   deleteQuiz: (id: number) =>
     req<{ deleted: number }>(`/quizzes/${id}`, { method: "DELETE" }),
+
+  drillMeta: () => req<DrillMeta>("/drills/meta"),
+  drillSession: (mode: DrillMode, opts: { day?: number; n?: number; skill?: string } = {}) => {
+    const q = new URLSearchParams({ mode });
+    if (opts.day) q.set("day", String(opts.day));
+    if (opts.n) q.set("n", String(opts.n));
+    if (opts.skill) q.set("skill", opts.skill);
+    return req<{ mode: DrillMode; items: DrillItem[] }>(`/drills/session?${q}`);
+  },
+  drillAttempt: (body: { item_id: string; response: Record<string, unknown>; elapsed_sec: number; mode: DrillMode }) =>
+    req<DrillResult>("/drills/attempt", { method: "POST", body: JSON.stringify(body) }),
+  drillKey: (id: string) => req<DrillResult["reveal"]>(`/drills/key/${encodeURIComponent(id)}`),
+  drillStats: () => req<DrillStats>("/drills/stats"),
+  drillReset: (keep_start = false) =>
+    req<{ ok: boolean }>("/drills/reset", { method: "POST", body: JSON.stringify({ keep_start }) }),
 };

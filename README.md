@@ -58,7 +58,7 @@ Protect yourself:
 
 | Need | Version | Notes |
 |---|---|---|
-| **Node.js + npm** | Node 18 or 20 (LTS) | For the frontend. `npm` ships with Node. |
+| **Node.js + npm** | Node 20.19+ or 22.12+ | For the frontend. `npm` ships with Node. |
 | **Python** | **3.11 or 3.12 recommended** | 3.10+ works. On very new Python (3.13/3.14) some wheels (`psycopg`, embeddings) may not exist yet — prefer 3.11/3.12. |
 | **Anthropic API key** | — | Create one at [console.anthropic.com](https://console.anthropic.com/) → API keys. **Anthropic/Claude is currently the only supported provider** (bring-your-own-model is designed in, but no other provider is wired up yet). |
 | **Docker Desktop** | any recent | **Optional.** Only needed for the Postgres database. Without it, data lives in local JSON files under `backend/data/`. |

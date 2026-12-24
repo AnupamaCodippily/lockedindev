@@ -1,0 +1,6 @@
+{
+  "slug": "ci-deploy-pipeline",
+  "title": "One-click deploys for the API",
+  "branch": "feat/pipeline",
+  "description": "Replaces the manual deploy doc with a pipeline.\n\n    - runs tests, builds and pushes the image, deploys, migrates, smoke-tests\n    - prints some debug info, because the runner was confusing me\n    - one test is failing on CI but passes locally, will look at it next week"
+}

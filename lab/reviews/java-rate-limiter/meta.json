@@ -1,0 +1,6 @@
+{
+  "slug": "java-rate-limiter",
+  "title": "Rate limit: 100 requests/min per client",
+  "branch": "feat/rate-limit",
+  "description": "We got hammered by a scraper last week, so this adds a servlet filter that limits each client to 100 requests a minute.\n\n    No new dependencies, it's all in memory. Includes a test. We run 8 gateway instances behind the ALB."
+}

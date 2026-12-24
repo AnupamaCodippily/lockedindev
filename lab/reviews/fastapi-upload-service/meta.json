@@ -1,0 +1,6 @@
+{
+  "slug": "fastapi-upload-service",
+  "title": "Document upload + thumbnails",
+  "branch": "feat/uploads",
+  "description": "Customers can upload documents and see a thumbnail \ud83c\udf89\n\n    - POST /documents, GET /documents/{id}\n    - thumbnails through ImageMagick\n    - CORS opened up so the frontend works from any preview URL\n\n    We run 4 uvicorn workers."
+}

@@ -1,0 +1,517 @@
+{
+ "day": 11,
+ "theme": "Processes, signals and PID 1",
+ "track": "Linux systems",
+ "items": [
+  {
+   "id": "d11-01",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "fork and exec",
+   "prompt": "Your shell runs `ls`. Which pair of steps starts it?",
+   "options": [
+    "exec creates a new process, then fork loads ls into it",
+    "fork copies the shell, then exec replaces the copy with ls",
+    "fork loads ls into the shell, then wait restores the shell",
+    "The kernel starts ls directly from its inode"
+   ],
+   "answer": 1,
+   "explain": "`fork` makes a child that is a copy of the caller. `execve` replaces the program inside an existing process and keeps its PID. The gap between the two is where the shell sets up redirects and pipes, and where a container runtime sets up isolation.",
+   "target_sec": 25,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-02",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "What fork returns",
+   "prompt": "How many lines does this print?",
+   "options": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "answer": 3,
+   "explain": "Each fork doubles the number of processes: 1, 2, 4. All four then run the print.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "code": {
+    "lang": "python",
+    "src": "import os\nos.fork()\nos.fork()\nprint(\"hi\", flush=True)"
+   },
+   "day": 11
+  },
+  {
+   "id": "d11-03",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Copy-on-write",
+   "prompt": "A Redis process using 10 GB forks to write a snapshot. Why doesn't memory jump to 20 GB straight away?",
+   "options": [
+    "The child starts out with an empty heap",
+    "Parent and child share pages until one writes to them",
+    "The kernel compresses the child's pages until they are first read",
+    "fork only copies the stack and the registers"
+   ],
+   "answer": 1,
+   "explain": "Pages are shared read-only, and a page is copied only when either side writes to it. A write-heavy workload during the snapshot can still push memory up a lot, so leave headroom.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-04",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "SIGTERM and SIGKILL",
+   "prompt": "What is the real difference between SIGTERM and SIGKILL?",
+   "options": [
+    "SIGTERM stops one thread; SIGKILL stops all threads",
+    "A process can handle or ignore SIGTERM, but never SIGKILL",
+    "SIGKILL frees the process's memory; SIGTERM leaves it allocated",
+    "SIGTERM needs the same user; SIGKILL always needs root"
+   ],
+   "answer": 1,
+   "explain": "SIGTERM is a request, so the app can finish requests and flush data. SIGKILL is carried out by the kernel and the process never sees it. SIGSTOP can't be caught either. Memory is freed in both cases.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-05",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Exit codes",
+   "prompt": "A shell reports exit status 143. What happened?",
+   "options": [
+    "The command wasn't found",
+    "The process was ended by SIGTERM",
+    "The process was ended by SIGKILL",
+    "The program called exit(143) after an error"
+   ],
+   "answer": 1,
+   "explain": "Shells and Docker report 128 + signal number: 143 = 128+15 (SIGTERM), 137 = 128+9 (SIGKILL), 139 = 128+11 (SIGSEGV). 127 means not found and 126 means not executable.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-06",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Why PID 1 is special",
+   "prompt": "A program with no SIGTERM handler runs as PID 1 in a container. `docker stop` sends SIGTERM. What happens?",
+   "options": [
+    "It exits at once with code 143",
+    "Nothing, until Docker sends SIGKILL 10 seconds later",
+    "The kernel forwards the signal to its children",
+    "The container restarts, because PID 1 received a signal it didn't expect"
+   ],
+   "answer": 1,
+   "explain": "For PID 1 in a namespace, the kernel drops signals that have no handler installed, instead of applying the default action. The same program under any other PID would just die.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-07",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Does exec fix it?",
+   "prompt": "The entrypoint is `sleep 100 & wait`, and `docker stop` takes 10 seconds. A colleague changes it to `exec sleep 100`. What does `docker stop` do now?",
+   "options": [
+    "Stops at once, as sleep now gets the signal",
+    "Still takes 10 seconds",
+    "Fails, because sleep can't be PID 1",
+    "Stops at once with exit code 0"
+   ],
+   "answer": 1,
+   "explain": "`exec` makes sleep PID 1, so the signal reaches it, but sleep has no SIGTERM handler and the kernel drops the signal. `exec` fixes this only for programs that handle SIGTERM (nginx, the JVM, gunicorn). Otherwise use `--init`/tini or a trap.",
+   "target_sec": 30,
+   "difficulty": 3,
+   "day": 11
+  },
+  {
+   "id": "d11-08",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "What a zombie is",
+   "prompt": "`ps` shows a process in state Z. What is it?",
+   "options": [
+    "A process stuck waiting for a disk",
+    "One that has exited but not yet been waited for",
+    "One whose parent has died, leaving it running as an orphan",
+    "A process stopped by a debugger or by Ctrl-Z"
+   ],
+   "answer": 1,
+   "explain": "Only a process table entry remains, holding the exit status. `kill -9` does nothing because it's already dead. Fix the parent (it must call `wait`), or end the parent so that init adopts and reaps it.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-09",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Orphans",
+   "prompt": "A process dies while its child is still running. Who becomes the child's parent?",
+   "options": [
+    "The dead process's own parent, its grandparent",
+    "PID 1 of its namespace, or a nearer subreaper",
+    "Nobody: its PPID becomes 0",
+    "The kernel kills the child as well"
+   ],
+   "answer": 1,
+   "explain": "In a container that's your app, which probably never calls `wait` for children it didn't start. That's how zombies pile up, and why tini exists.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-10",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "When PID 1 exits",
+   "prompt": "PID 1 of a container exits while three background processes are still working. What happens to them?",
+   "options": [
+    "They are adopted by the host's init",
+    "The kernel sends them all SIGKILL",
+    "They keep running until they finish",
+    "They receive SIGTERM and a grace period"
+   ],
+   "answer": 1,
+   "explain": "When a PID namespace loses its init, the kernel kills everything in it with no chance to clean up. So PID 1 must stop its children and wait for them before it exits.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-11",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Unkillable process",
+   "prompt": "A process ignores even `kill -9` and shows state D. Why?",
+   "options": [
+    "It has installed a SIGKILL handler",
+    "It's stuck in an uninterruptible kernel call",
+    "It belongs to another user's session",
+    "It's a zombie, and its parent process is asleep"
+   ],
+   "answer": 1,
+   "explain": "D is uninterruptible sleep: the signal stays pending until the call returns. Think of a hung NFS mount or a failing disk. Fix the IO, not the process. These tasks also count towards load average.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-12",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "High load, idle CPU",
+   "prompt": "Load average is 40 on an 8-core box, but the CPU is 90% idle. Most likely?",
+   "options": [
+    "The load average is a stale 15-minute value",
+    "Many tasks are blocked in uninterruptible IO",
+    "The CPU governor has lowered the clock speed",
+    "There are too many zombie processes"
+   ],
+   "answer": 1,
+   "explain": "Linux load counts runnable tasks plus those in state D. Check with `ps -eo state,pid,wchan:30,comm | grep ^D`, then `iostat -x` or `/proc/pressure/io`.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-13",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Ctrl-C and process groups",
+   "prompt": "You press Ctrl-C while `./run.sh` is running a Python child. Which processes get SIGINT?",
+   "options": [
+    "Only the shell script",
+    "Every process in the foreground group",
+    "Only the most recent child",
+    "The terminal emulator, which kills the script"
+   ],
+   "answer": 1,
+   "explain": "The terminal driver signals the whole foreground process group. `kill <pid>` reaches only one process, which is why scripts that work with Ctrl-C can leave children behind under systemd or Docker. `kill -- -<pgid>` signals a group.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-14",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "SIGHUP for daemons",
+   "prompt": "`kill -HUP $(cat /run/nginx.pid)`: what does nginx do?",
+   "options": [
+    "Exits, since the terminal hung up",
+    "Reloads its configuration",
+    "Rotates its logs and exits",
+    "Dumps its worker state to the error log"
+   ],
+   "answer": 1,
+   "explain": "SIGHUP's default action is to end the process, and originally meant that the terminal went away. Daemons have no terminal, so by convention they use it for reload. That's up to each program, so check before you send it.",
+   "target_sec": 12,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-15",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Deleted but still using space",
+   "prompt": "You delete a 40 GB log, but `df` shows no change and `du` can't find it. Why?",
+   "options": [
+    "Deleted blocks are freed by a nightly job",
+    "A process still holds the file open",
+    "The file moved to the trash folder",
+    "The journal keeps a copy until the next reboot"
+   ],
+   "answer": 1,
+   "explain": "`rm` removes the name; the data goes only when the last open descriptor closes. Find it with `lsof +L1`. Restart or signal the process, or truncate it through `/proc/<pid>/fd/<n>`.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 11
+  },
+  {
+   "id": "d11-16",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Too many open files",
+   "prompt": "A service fails with EMFILE. `ulimit -n` in your SSH session says 65535. Why doesn't that settle it?",
+   "options": [
+    "ulimit reports a value in kilobytes",
+    "Limits belong to each process; the service has its own",
+    "EMFILE is about disk inodes, not descriptors",
+    "SSH sessions report the hard limit; services use the soft one"
+   ],
+   "answer": 1,
+   "explain": "Look at `/proc/<pid>/limits` and count `/proc/<pid>/fd`. For systemd, set `LimitNOFILE=`. If the count only ever climbs, it's a leak, and a higher limit just delays the failure.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-17",
+   "kind": "bug",
+   "skill": "linux",
+   "title": "Entrypoint script",
+   "prompt": "This is a container's ENTRYPOINT. Shutdown takes 10 seconds, and a crashed app leaves the container running. Click the lines responsible.",
+   "code": {
+    "lang": "bash",
+    "src": "#!/bin/bash\nset -e\n\nenvsubst < /etc/app/config.tmpl > /etc/app/config.yml\n\njava -jar /app/app.jar &\ntail -f /var/log/app/app.log"
+   },
+   "bug_lines": [
+    [
+     6
+    ],
+    [
+     7
+    ]
+   ],
+   "explain": "The JVM runs as a background child, so bash (PID 1) gets SIGTERM and never passes it on, and nothing notices when the JVM dies. `tail -f` keeps the container alive regardless. Log to stdout, and make the last line `exec java -jar /app/app.jar`. `exec` is enough here because the JVM installs its own SIGTERM handler.",
+   "target_sec": 45,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-18",
+   "kind": "bug",
+   "skill": "linux",
+   "title": "A small init",
+   "prompt": "This Python program is meant to run as PID 1, start the app and behave like tini. Click the lines that are wrong.",
+   "code": {
+    "lang": "python",
+    "src": "import os, signal, sys\n\nchild = os.fork()\nif child == 0:\n    os.execvp(sys.argv[1], sys.argv[1:])\n\ndef forward(num, frame):\n    os.kill(child, signal.SIGKILL)\n\nsignal.signal(signal.SIGTERM, forward)\n\nos.waitpid(child, 0)\nsys.exit(0)"
+   },
+   "bug_lines": [
+    [
+     8
+    ],
+    [
+     12
+    ],
+    [
+     13
+    ]
+   ],
+   "explain": "It turns a polite SIGTERM into SIGKILL, so the app can't clean up: forward `num`. It waits only for its own child, so adopted orphans stay zombies: loop on `os.wait()` until the child's PID comes back. It always exits 0, which hides crashes from the restart policy: pass on the child's status.",
+   "target_sec": 60,
+   "difficulty": 3,
+   "day": 11
+  },
+  {
+   "id": "d11-19",
+   "kind": "bug",
+   "skill": "linux",
+   "title": "Python worker shutdown",
+   "prompt": "Deploys leave half-processed jobs. Click the lines responsible.",
+   "code": {
+    "lang": "python",
+    "src": "import signal, sys, subprocess\n\ndef stop(num, frame):\n    sys.exit(0)\n\nsignal.signal(signal.SIGTERM, stop)\nsignal.signal(signal.SIGKILL, stop)\n\nwhile True:\n    job = queue.get()\n    queue.ack(job)\n    subprocess.Popen([\"convert\", job.path, job.out])"
+   },
+   "bug_lines": [
+    [
+     4
+    ],
+    [
+     7
+    ],
+    [
+     11
+    ],
+    [
+     12
+    ]
+   ],
+   "explain": "The handler exits in the middle of a job: set a flag and leave the loop between jobs. Registering a SIGKILL handler raises OSError at startup, since it can't be caught. The job is acknowledged before the work is done, so an interruption loses it. `Popen` is never waited on: failures go unnoticed, and the children die with the container.",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-20",
+   "kind": "decision",
+   "skill": "linux",
+   "title": "Nginx plus app in one container",
+   "prompt": "A teammate wants nginx and a Python app in one container, started by a bash script. How do you respond?",
+   "options": [
+    "Approve, if the script ends with `wait`",
+    "Two containers sharing a pod or network, one process each",
+    "Approve, with a cron job that restarts whichever process has died",
+    "Run systemd in the container to manage both"
+   ],
+   "answer": 1,
+   "explain": "With one main process per container, the platform sees crashes, restarts the right part, sends signals to the right place and separates logs and limits. If they really must share, use a proper supervisor (s6, supervisord) that forwards signals and reaps.",
+   "rubric": [
+    "Failure visibility",
+    "Signal handling",
+    "Separate limits and logs",
+    "Says when one container is acceptable"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-21",
+   "kind": "short",
+   "skill": "linux",
+   "title": "What happens when you type `ls | wc -l`",
+   "prompt": "Explain what the shell and kernel do from Enter to the next prompt. Name the system calls.",
+   "model_answer": "1. The shell parses the line and calls `pipe()`, which gives a read end and a write end.\n2. It forks twice. Child 1 points stdout at the write end with `dup2`, child 2 points stdin at the read end, and each closes the pipe ends it doesn't need.\n3. Each child calls `execve`: the PID stays the same, the program is replaced, and descriptors 0-2 carry over.\n4. The shell closes both of its pipe ends. If it didn't, `wc` would never see end-of-file.\n5. ls writes and exits. The last write end closes, so wc reads EOF, prints and exits.\n6. The kernel sends SIGCHLD; the shell collects both with `waitpid` and shows the prompt. `$?` is the status of the last command, unless `pipefail` is set.",
+   "rubric": [
+    "pipe before fork",
+    "fork per command",
+    "dup2 to redirect descriptors",
+    "exec keeps the PID and descriptors",
+    "Unused pipe ends closed, so EOF works",
+    "wait collects the exit status"
+   ],
+   "target_sec": 180,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-22",
+   "kind": "short",
+   "skill": "linux",
+   "title": "Explain the 10-second stop",
+   "prompt": "`docker stop` always takes 10 seconds on your service. Explain why to a junior engineer, and list how you'd find the cause and fix it.",
+   "model_answer": "`docker stop` sends SIGTERM to PID 1 in the container, waits 10 seconds, then sends SIGKILL. A full 10 seconds means PID 1 never acted on SIGTERM.\nTwo different causes:\na) PID 1 is a shell (shell-form CMD, or a script without `exec`). It got the signal and didn't pass it on.\nb) PID 1 is the app, but it has no SIGTERM handler, and the kernel doesn't apply default actions to PID 1.\nFind it: `docker exec <c> ps -ef` (or read `/proc/1/cmdline`). `SigCgt` in `/proc/1/status` shows which signals are caught.\nFix (a): exec-form CMD, or `exec` in the script. Fix (b): handle SIGTERM, or run with `--init`. Exit code 137 turning into 143 or 0 confirms it.",
+   "rubric": [
+    "SIGTERM, wait, SIGKILL",
+    "Cause a: a shell that doesn't forward",
+    "Cause b: no handler, and PID 1 gets no defaults",
+    "Checks what PID 1 is",
+    "Right fix for each cause",
+    "Confirms with timing or the exit code"
+   ],
+   "target_sec": 150,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-23",
+   "kind": "config",
+   "skill": "linux",
+   "title": "Write a mini tini",
+   "prompt": "From memory, write a Python init that starts the command in `sys.argv[1:]`, forwards SIGTERM and SIGINT, reaps every child, and exits with the main child's status.",
+   "model_answer": "import os, signal, sys\n\nchild = os.fork()\nif child == 0:\n    os.execvp(sys.argv[1], sys.argv[1:])\n\nfor sig in (signal.SIGTERM, signal.SIGINT):\n    signal.signal(sig, lambda num, _: os.kill(child, num))\n\nwhile True:\n    pid, status = os.wait()              # also reaps adopted orphans\n    if pid == child:\n        code = os.waitstatus_to_exitcode(status)\n        sys.exit(code if code >= 0 else 128 - code)   # -15 becomes 143",
+   "rubric": [
+    "fork, then exec in the child",
+    "Forwards the signal it received",
+    "Loops on wait for any child",
+    "Stops only when the main child exits",
+    "Turns death by signal into 128+N"
+   ],
+   "target_sec": 300,
+   "difficulty": 3,
+   "day": 11
+  },
+  {
+   "id": "d11-24",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: container entrypoint",
+   "mr": "linux-entrypoint-init",
+   "prompt": "Open the `drills/linux-entrypoint-init` MR. It packages a Python worker with a helper process. Think about what is PID 1, and what happens to signals and child processes.",
+   "rubric": [
+    "Shell-form ENTRYPOINT (use exec form, so no extra shell sits in front)",
+    "SIGTERM never reaches the worker: it's cut off in the middle of a job",
+    "A crashed worker is hidden: the restart loop never gives up or exits",
+    "The worker's children are never waited for (zombies)",
+    "Jobs are marked done before the PDF is rendered",
+    "The health check only proves that a process name exists",
+    "stop_grace_period is shorter than a job takes",
+    "`kill -9` in cleanup prevents a graceful finish",
+    "ulimit raised to hide a descriptor leak (files are opened but never closed)"
+   ],
+   "explain": "All present. The restart loop is the one that hurts at 3 am: the platform sees a healthy container while the worker crashes every second. A subtle one: `docker stop` is fast here, because bash reacts to SIGTERM when an EXIT trap is set. Fast isn't graceful: bash exits, and the kernel kills everything else in the namespace.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 11
+  },
+  {
+   "id": "d11-25",
+   "kind": "lab",
+   "skill": "linux",
+   "title": "Reproduce the PID 1 bug",
+   "prompt": "Works in any Linux shell, including WSL2, without root or Docker. `unshare` gives your script its own PID namespace, just like a container.\n    1. Create `a.sh` containing `sleep 100 & wait`. Run `unshare -Urpf --mount-proc --kill-child bash a.sh &`.\n    2. Find the inner bash: `C=$(pgrep -P $!)`. Send `kill -TERM $C`. Is it still there?\n    3. Predict, then test: does changing the script to `exec sleep 100` help?\n    4. Fix it with a trap. Then fix it without touching the script, using the mini init you wrote earlier today.\n    With Docker: `docker run -d --name t ubuntu bash -c 'sleep 100 & wait'`, then `time docker stop t`. Repeat with `--init`.",
+   "verify": "kill -0 $C && echo \"still alive: SIGTERM was dropped\"\n# original: alive.  exec sleep: also alive.  trap or init: gone within about 100 ms",
+   "rubric": [
+    "Saw SIGTERM ignored by PID 1",
+    "Predicted the `exec sleep` result before running it",
+    "Can explain why exec alone didn't help",
+    "Fixed it with a trap",
+    "Fixed it with an init"
+   ],
+   "model_answer": "printf 'trap \"exit 0\" TERM\\nsleep 100 & wait\\n' > fixed.sh\nunshare -Urpf --mount-proc --kill-child bash fixed.sh &\nsleep 1; C=$(pgrep -P $!)\nkill -TERM $C; sleep 0.2\nkill -0 $C 2>/dev/null || echo \"gone\"\n\n# Why `& wait`? bash runs a trap only after the foreground command ends.\n# `wait` can be interrupted by a signal; a plain `sleep 100` can't.",
+   "target_sec": 600,
+   "difficulty": 2,
+   "day": 11
+  },
+  {
+   "id": "d11-26",
+   "kind": "lab",
+   "skill": "linux",
+   "title": "Make a zombie, then reap it",
+   "prompt": "In Python, fork a child that exits at once with status 3, and don't wait for it. Look at its state, try `kill -9`, then reap it and read its exit status.",
+   "verify": "ps -o pid,ppid,stat,comm -p <child pid>     # STAT starts with Z, both before and after kill -9",
+   "rubric": [
+    "Saw state Z",
+    "kill -9 changed nothing",
+    "Reaped it with waitpid",
+    "Read back exit status 3"
+   ],
+   "model_answer": "import os, subprocess, time\npid = os.fork()\nif pid == 0:\n    os._exit(3)\ntime.sleep(0.2)\nsubprocess.run([\"ps\", \"-o\", \"pid,ppid,stat,comm\", \"-p\", str(pid)])\nos.kill(pid, 9)\ntime.sleep(0.2)\nsubprocess.run([\"ps\", \"-o\", \"pid,ppid,stat,comm\", \"-p\", str(pid)])\nprint(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))",
+   "target_sec": 240,
+   "difficulty": 1,
+   "day": 11
+  }
+ ]
+}

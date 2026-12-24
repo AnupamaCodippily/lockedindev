@@ -8,12 +8,12 @@ ROOT = Path(sys.argv[1])
 def w(slug, side, path, text):
     p = ROOT / slug / side / path
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(dedent(text).lstrip("\n"))
+    p.write_text(dedent(text).lstrip("\n"), encoding="utf-8", newline="\n")
 
 def meta(slug, title, branch, description):
     (ROOT / slug).mkdir(parents=True, exist_ok=True)
     (ROOT / slug / "meta.json").write_text(json.dumps(
-        {"slug": slug, "title": title, "branch": branch, "description": dedent(description).strip()}, indent=2))
+        {"slug": slug, "title": title, "branch": branch, "description": dedent(description).strip()}, indent=2), encoding="utf-8", newline="\n")
 
 # ---------------------------------------------------------------- 1 docker
 s = "docker-compose-hardening"
@@ -450,3 +450,13 @@ w(s, "base", "src/main/java/com/example/order/FulfilmentException.java", """
     }
     """)
 print("ok2")
+
+# days 6-10
+import reviews2
+reviews2.write_all(w, meta)
+print("ok3")
+
+# days 11-13: Linux systems track
+import reviews3
+reviews3.write_all(w, meta)
+print("ok4")

@@ -1,0 +1,573 @@
+{
+ "day": 7,
+ "theme": "Java concurrency and Spring in anger",
+ "items": [
+  {
+   "id": "d7-01",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "equals without hashCode",
+   "prompt": "A class overrides `equals` but not `hashCode`. You add an instance to a HashSet, then call `contains` with an equal but distinct instance. Result?",
+   "options": [
+    "Always true",
+    "Usually false",
+    "Compile error",
+    "Throws at runtime"
+   ],
+   "answer": 1,
+   "explain": "The two objects almost certainly have different identity hash codes, so lookup never reaches `equals`. Equal objects must have equal hash codes.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 7
+  },
+  {
+   "id": "d7-02",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "Boxed comparison",
+   "prompt": "What does this print?",
+   "options": [
+    "true true",
+    "true false",
+    "false false",
+    "false true"
+   ],
+   "answer": 1,
+   "explain": "`Integer.valueOf` caches -128 to 127, so the first pair is the same object and the second (by default) isn't. Compare boxed values with `equals`.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "code": {
+    "lang": "java",
+    "src": "Integer a = 127, b = 127;\nInteger c = 128, d = 128;\nSystem.out.println((a == b) + \" \" + (c == d));"
+   },
+   "day": 7
+  },
+  {
+   "id": "d7-03",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "orElse vs orElseGet",
+   "prompt": "`cache.find(id).orElse(loadFromDb(id))` hits the database even on a cache hit. Why?",
+   "options": [
+    "Optional is lazy and re-evaluates on access",
+    "Arguments are evaluated before orElse is called",
+    "find() returns an empty Optional the first time",
+    "orElse always prefers the fallback when it is non-null"
+   ],
+   "answer": 1,
+   "explain": "Java evaluates method arguments eagerly. Use `orElseGet(() -> loadFromDb(id))`.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 7
+  },
+  {
+   "id": "d7-04",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "The silent CompletableFuture",
+   "prompt": "`CompletableFuture.runAsync(this::sync)` throws inside `sync`. Nothing is logged. Why?",
+   "options": [
+    "runAsync retries failures quietly",
+    "The exception is stored in a future nobody inspects",
+    "The common pool discards unchecked exceptions by design",
+    "Async exceptions go to System.err, which is off in prod"
+   ],
+   "answer": 1,
+   "explain": "The failure only surfaces through `join`, `get`, `whenComplete`, `exceptionally` and so on. Always attach a handler to fire-and-forget futures. The same applies to `ExecutorService.submit`.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-05",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "ThreadLocal in a pool",
+   "prompt": "Tenant ID is kept in a ThreadLocal and set at the start of each request. Occasionally a request sees another tenant's ID. Cause?",
+   "options": [
+    "ThreadLocal isn't visible across CPU cores",
+    "A pooled thread kept the value from an earlier request",
+    "Two requests share one thread at the same time",
+    "The garbage collector cleared the entry mid-request"
+   ],
+   "answer": 1,
+   "explain": "Servlet threads are reused. If a code path skips setting the value, it reads the previous one. Clear it with `remove()` in a `finally` block, normally in a filter.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-06",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "Money arithmetic",
+   "prompt": "Which comparison is true?",
+   "options": [
+    "new BigDecimal(\"2.0\").equals(new BigDecimal(\"2.00\"))",
+    "new BigDecimal(\"2.0\").compareTo(new BigDecimal(\"2.00\")) == 0",
+    "new BigDecimal(0.1).equals(new BigDecimal(\"0.1\"))",
+    "0.1 + 0.2 == 0.3"
+   ],
+   "answer": 1,
+   "explain": "`equals` also compares scale, so 2.0 and 2.00 differ. `new BigDecimal(0.1)` captures the binary double error. Build from strings or `valueOf`, and compare with `compareTo`.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-07",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "Lock discipline",
+   "prompt": "Where does `lock.unlock()` belong when using ReentrantLock?",
+   "options": [
+    "As the last statement of the try block",
+    "In a finally block, with lock() called just before try",
+    "Nowhere: it auto-releases when the variable leaves scope",
+    "In a finally block, with lock() as the first line inside try"
+   ],
+   "answer": 1,
+   "explain": "If `lock()` sits inside the try and fails, the finally block calls `unlock()` on a lock you don't hold and throws IllegalMonitorStateException, masking the real error.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-08",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "CallerRunsPolicy",
+   "prompt": "A ThreadPoolExecutor with a bounded queue uses CallerRunsPolicy. What happens when the queue is full?",
+   "options": [
+    "The oldest queued task is dropped",
+    "The submitting thread runs the task itself",
+    "submit() blocks until a slot frees up",
+    "A RejectedExecutionException is thrown"
+   ],
+   "answer": 1,
+   "explain": "That slows the producer, giving simple backpressure. Be careful when the caller is an event loop or a request thread with a tight deadline.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-09",
+   "kind": "mcq",
+   "skill": "java",
+   "title": "Suppressed exceptions",
+   "prompt": "In try-with-resources, both the body and `close()` throw. What does the caller see?",
+   "options": [
+    "The close() exception only",
+    "The body's exception, with close()'s attached as suppressed",
+    "Whichever was thrown last",
+    "A new exception that wraps both of them as causes"
+   ],
+   "answer": 1,
+   "explain": "Read them with `getSuppressed()`. With a hand-written finally, the close failure would replace the original error.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-10",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "Open Session in View",
+   "prompt": "Spring Boot's default `spring.jpa.open-in-view=true` has which production cost?",
+   "options": [
+    "Entities are cached across different users' requests",
+    "A DB connection can be held while the response is rendered",
+    "Every request opens a read-write transaction",
+    "Lazy associations are always loaded eagerly"
+   ],
+   "answer": 1,
+   "explain": "The persistence context stays open for the whole web request, and once used, its connection typically isn't released until the end. It also hides N+1 queries in serialisation. Turn it off and fetch what you need in the service.",
+   "target_sec": 30,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-11",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "Paging a fetch join",
+   "prompt": "Hibernate warns that `firstResult/maxResults` is specified with a collection fetch and is applied in memory. What does that mean?",
+   "options": [
+    "Page numbers will be off by one",
+    "All matching rows are loaded, then paged in the JVM",
+    "The collection is silently truncated on each page",
+    "The second-level cache is serving stale pages"
+   ],
+   "answer": 1,
+   "explain": "A join multiplies rows, so SQL LIMIT can't page parents correctly. Page the parent IDs first, then fetch the children with `IN (:ids)`, or use `@BatchSize`.",
+   "target_sec": 30,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-12",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "Send email after commit",
+   "prompt": "You publish an event inside a transaction and must email the customer only if the order commits. Which listener?",
+   "options": [
+    "@EventListener",
+    "@TransactionalEventListener",
+    "@Async @EventListener",
+    "@EventListener with @Transactional(REQUIRES_NEW)"
+   ],
+   "answer": 1,
+   "explain": "Its default phase is AFTER_COMMIT. A plain `@EventListener` runs right away, before the outcome is known. If the process dies after commit the email is lost, so use an outbox when that matters.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-13",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "Validation that never runs",
+   "prompt": "The DTO has `@NotBlank` and `@Min` on its fields, yet bad input reaches the service. What's missing on the `@RequestBody` parameter?",
+   "options": [
+    "@NonNull",
+    "@Valid",
+    "@ModelAttribute",
+    "@Constraint"
+   ],
+   "answer": 1,
+   "explain": "Constraints are only checked when validation is triggered with `@Valid` or `@Validated`. Nested objects need `@Valid` on the field too.",
+   "target_sec": 12,
+   "difficulty": 1,
+   "day": 7
+  },
+  {
+   "id": "d7-14",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "@Cacheable does nothing",
+   "prompt": "Caching is enabled, but a `@Cacheable` method runs every time when called from another method of the same class. Why?",
+   "options": [
+    "The cache key defaults to the thread name",
+    "The call doesn't go through the Spring proxy",
+    "Return values must be Serializable to be cached",
+    "@Cacheable only applies to repository beans"
+   ],
+   "answer": 1,
+   "explain": "It's the same proxy rule as `@Transactional` and `@Async`: `this.method()` bypasses the advice.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 7
+  },
+  {
+   "id": "d7-15",
+   "kind": "mcq",
+   "skill": "spring",
+   "title": "When disabling CSRF is fine",
+   "prompt": "For which API is turning off Spring Security's CSRF protection reasonable?",
+   "options": [
+    "A server-rendered app with session cookies",
+    "One that only accepts a Bearer token in the Authorization header",
+    "Any API that returns JSON rather than HTML",
+    "One whose session cookie is marked HttpOnly and Secure"
+   ],
+   "answer": 1,
+   "explain": "CSRF works because browsers attach cookies automatically. A header token isn't sent that way. HttpOnly stops scripts reading the cookie; it doesn't stop the browser sending it.",
+   "target_sec": 30,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-16",
+   "kind": "bug",
+   "skill": "java",
+   "title": "Bounded buffer",
+   "prompt": "Under load this queue occasionally hands out null or hangs. Click the lines responsible.",
+   "code": {
+    "lang": "java",
+    "src": "public class Buffer<T> {\n    private final Deque<T> items = new ArrayDeque<>();\n    private final int cap = 100;\n\n    public synchronized void put(T t) throws InterruptedException {\n        while (items.size() == cap) wait();\n        items.addLast(t);\n        notify();\n    }\n\n    public synchronized T take() throws InterruptedException {\n        if (items.isEmpty()) wait();\n        T t = items.pollFirst();\n        notify();\n        return t;\n    }\n}"
+   },
+   "bug_lines": [
+    [
+     12
+    ],
+    [
+     8,
+     14
+    ]
+   ],
+   "explain": "The `if` must be `while`: a thread can wake spuriously, or find another consumer already took the item, and then return null. `notify()` wakes one arbitrary waiter; with producers and consumers on the same monitor it can wake the wrong kind and everyone sleeps. Use `notifyAll()`, or just use `ArrayBlockingQueue`.",
+   "target_sec": 75,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-17",
+   "kind": "bug",
+   "skill": "spring",
+   "title": "User endpoint",
+   "prompt": "Click the lines you'd block this controller on.",
+   "code": {
+    "lang": "java",
+    "src": "@RestController\n@RequestMapping(\"/users\")\npublic class UserController {\n    @Autowired EntityManager em;\n    @Autowired UserRepository users;\n\n    @GetMapping(\"/search\")\n    public List<User> search(@RequestParam String name) {\n        return em.createNativeQuery(\n            \"SELECT * FROM users WHERE name LIKE '%\" + name + \"%'\", User.class)\n            .getResultList();\n    }\n\n    @PutMapping(\"/{id}\")\n    public User update(@PathVariable Long id, @RequestBody User body) {\n        body.setId(id);\n        return users.save(body);\n    }\n\n    @ExceptionHandler(Exception.class)\n    public ResponseEntity<String> oops(Exception e) {\n        return ResponseEntity.ok(ExceptionUtils.getStackTrace(e));\n    }\n}"
+   },
+   "bug_lines": [
+    [
+     10
+    ],
+    [
+     15,
+     16,
+     17
+    ],
+    [
+     22
+    ]
+   ],
+   "explain": "String concatenation is SQL injection: bind a parameter. Binding the request straight to the entity is mass assignment (a client can set `role` or `passwordHash`), with no ownership check on `id`: use a DTO. The handler returns 200 for errors and leaks stack traces. Returning `User` entities also exposes every column.",
+   "target_sec": 75,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-18",
+   "kind": "bug",
+   "skill": "java",
+   "title": "Parallel fan-out",
+   "prompt": "This should call five services in parallel with a deadline. Click the lines that break that.",
+   "code": {
+    "lang": "java",
+    "src": "public List<Quote> quotes(List<Supplier<Quote>> calls) {\n    ExecutorService pool = Executors.newFixedThreadPool(5);\n    List<Quote> out = new ArrayList<>();\n    calls.stream()\n         .map(c -> CompletableFuture.supplyAsync(c, pool))\n         .map(CompletableFuture::join)\n         .forEach(out::add);\n    return out;\n}"
+   },
+   "bug_lines": [
+    [
+     2
+    ],
+    [
+     6
+    ]
+   ],
+   "explain": "Creating a pool per call and never shutting it down leaks five threads each time: share one bounded pool. Streams are lazy and process one element at a time, so each call is started and joined before the next starts. Collect the futures to a list first, then join, and add `orTimeout`.",
+   "target_sec": 60,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-19",
+   "kind": "bug",
+   "skill": "spring",
+   "title": "Entity with Lombok",
+   "prompt": "This entity causes StackOverflowErrors, surprise queries, and items vanishing from HashSets. Click the lines responsible.",
+   "code": {
+    "lang": "java",
+    "src": "@Entity\n@Data\npublic class Order {\n    @Id\n    @GeneratedValue\n    private Long id;\n\n    @ManyToOne(fetch = FetchType.EAGER)\n    private Customer customer;\n\n    @OneToMany(mappedBy = \"order\")\n    private Set<OrderLine> lines = new HashSet<>();\n\n    @Enumerated(EnumType.STRING)\n    private Status status;\n}"
+   },
+   "bug_lines": [
+    [
+     2
+    ],
+    [
+     8
+    ]
+   ],
+   "explain": "`@Data` generates equals, hashCode and toString over every field: bidirectional links recurse, lazy collections load when logged, and the hash changes once the id is assigned. Use `@Getter/@Setter` and an id- or business-key-based equals. `EAGER` on `@ManyToOne` (the JPA default) adds a query or join everywhere you load an order.",
+   "target_sec": 50,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-20",
+   "kind": "bug",
+   "skill": "java",
+   "title": "Read-write lock cache",
+   "prompt": "Under load, all threads hang in `get`. Click the line that causes the hang.",
+   "code": {
+    "lang": "java",
+    "src": "private final ReentrantReadWriteLock rw = new ReentrantReadWriteLock();\nprivate final Map<String, String> map = new HashMap<>();\n\nString get(String k) {\n    rw.readLock().lock();\n    try {\n        String v = map.get(k);\n        if (v == null) {\n            rw.writeLock().lock();\n            try {\n                v = map.computeIfAbsent(k, this::load);\n            } finally {\n                rw.writeLock().unlock();\n            }\n        }\n        return v;\n    } finally {\n        rw.readLock().unlock();\n    }\n}"
+   },
+   "bug_lines": [
+    [
+     9
+    ]
+   ],
+   "explain": "ReentrantReadWriteLock can't upgrade: the writer waits for all read locks to be released, including its own, so the thread deadlocks with itself. Release the read lock, take the write lock, then re-check. Or use `ConcurrentHashMap.computeIfAbsent`.",
+   "target_sec": 45,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-21",
+   "kind": "decision",
+   "skill": "java",
+   "title": "Local cache or Redis?",
+   "prompt": "Product data is read 5k times/s across 12 instances and changes hourly. Being 60 seconds stale is fine. The dataset is 20 MB. Which cache?",
+   "options": [
+    "Redis, so that every instance sees the same value",
+    "In-process Caffeine with a 60s TTL",
+    "Hibernate second-level cache backed by Hazelcast",
+    "None: add read replicas to the database"
+   ],
+   "answer": 1,
+   "explain": "It's small, read-heavy and tolerates staleness, so in-process gives nanosecond reads with no network dependency. Redis is worth it when data is too big for the heap, must be consistent across instances, or is costly to warm per instance.",
+   "rubric": [
+    "Uses the staleness tolerance",
+    "Size fits in the heap",
+    "No new network dependency",
+    "States when Redis would win",
+    "Mentions TTL jitter or refresh-ahead"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-22",
+   "kind": "decision",
+   "skill": "spring",
+   "title": "Save and publish",
+   "prompt": "An order service must save to Postgres and publish `OrderPlaced` to a broker. Neither may be lost. Which approach?",
+   "options": [
+    "Publish first, then save in the same method",
+    "Write the event to an outbox table in the same transaction",
+    "Save, then publish, with three retries on failure",
+    "Use @Transactional across the database and the broker"
+   ],
+   "answer": 1,
+   "explain": "One local transaction makes both writes atomic. A relay (poller or CDC) then publishes at least once, so consumers must dedupe. Retries don't help if the process dies between the two steps.",
+   "rubric": [
+    "Names the dual-write problem",
+    "Relay or CDC",
+    "At-least-once, so idempotent consumers",
+    "Outbox clean-up and lag monitoring"
+   ],
+   "target_sec": 75,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-23",
+   "kind": "decision",
+   "skill": "spring",
+   "title": "Seat booking locks",
+   "prompt": "Seat booking: many users fight over the same few seats at on-sale time. Each booking is a short single-row update. Which concurrency control?",
+   "options": [
+    "Optimistic @Version with automatic retries",
+    "One conditional UPDATE, checking the affected row count",
+    "SERIALIZABLE isolation for the whole service",
+    "A Redis distributed lock held for each seat"
+   ],
+   "answer": 1,
+   "explain": "`UPDATE seats SET holder=? WHERE id=? AND holder IS NULL` is atomic, holds the row lock briefly, and tells losers straight away. Optimistic locking suits low contention; here most attempts would read, compute and fail.",
+   "rubric": [
+    "Recognises high contention",
+    "Atomic conditional write",
+    "Clear answer to the loser",
+    "Hold expiry for abandoned bookings"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-24",
+   "kind": "short",
+   "skill": "java",
+   "title": "Heap leak hunt",
+   "prompt": "Old-gen usage climbs over two days until OutOfMemoryError. Describe how you find the leak on a production service.",
+   "model_answer": "1. Confirm: heap after full GC keeps rising (GC logs/metrics). Rising only between GCs isn't a leak.\n2. Capture: `-XX:+HeapDumpOnOutOfMemoryError` with a path on a volume; or `jcmd <pid> GC.heap_dump` on one instance taken out of rotation (it pauses the JVM).\n3. Cheap first look: `jcmd <pid> GC.class_histogram` twice, hours apart, and compare counts.\n4. In Eclipse MAT: dominator tree, largest retained size, then path to GC roots excluding weak references.\n5. Usual suspects: unbounded static maps or caches, ThreadLocals in pools, listeners never removed, unbounded executor queues.\n6. Fix, then prove it: post-GC heap stays flat under a soak test.",
+   "rubric": [
+    "Looks at heap after GC",
+    "Heap dump with its pause risk managed",
+    "Compares histograms",
+    "Dominator tree / path to GC roots",
+    "Names two or more usual suspects",
+    "Verifies with a soak"
+   ],
+   "target_sec": 180,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-25",
+   "kind": "short",
+   "skill": "java",
+   "title": "Read the thread dump",
+   "prompt": "What does this show, and what do you change?\n\n    ```\n    \"http-1\" waiting to lock <0x0a> (Account) held by \"http-2\"\n       at Transfer.run(Transfer.java:21)   - locked <0x0b> (Account)\n    \"http-2\" waiting to lock <0x0b> (Account) held by \"http-1\"\n       at Transfer.run(Transfer.java:21)   - locked <0x0a> (Account)\n    ```",
+   "model_answer": "A lock-ordering deadlock: two transfers in opposite directions (A to B, B to A) each hold one account and want the other. Neither can proceed; only a restart frees them.\nFix: always lock in a global order, for example the lower account id first. Alternatives: `tryLock` with a timeout and back off, or move the exclusion to the database (`SELECT ... FOR UPDATE ORDER BY id`).\nWith several instances, JVM locks don't protect the balance anyway, so the database is the right place.\nDetect: `jstack` or `jcmd Thread.print` reports \"Found one Java-level deadlock\"; alert on `ThreadMXBean.findDeadlockedThreads()`.",
+   "rubric": [
+    "Names deadlock from lock ordering",
+    "Opposite-direction transfers",
+    "Consistent lock order",
+    "tryLock/timeout or DB lock as alternative",
+    "JVM locks don't work across instances"
+   ],
+   "target_sec": 120,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-26",
+   "kind": "config",
+   "skill": "spring",
+   "title": "Production application.yml",
+   "prompt": "Write the `application.yml` parts you'd insist on for a JPA web service with 10 pods and a Postgres limit of 200 connections: pool, JPA, shutdown, timeouts and health.",
+   "model_answer": "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 25s\n  datasource:\n    url: ${DB_URL}\n    username: ${DB_USER}\n    password: ${DB_PASSWORD}\n    hikari:\n      maximum-pool-size: 15        # 10 pods x 15 = 150, leaves room for deploy surge and admins\n      connection-timeout: 2000     # fail fast instead of the 30s default\n      max-lifetime: 1500000        # below any LB or DB idle cut-off\n      leak-detection-threshold: 20000\n  jpa:\n    open-in-view: false\n    hibernate:\n      ddl-auto: validate\n    properties:\n      jakarta.persistence.query.timeout: 5000\nmanagement:\n  endpoint:\n    health:\n      probes: { enabled: true }\n  endpoints:\n    web:\n      exposure: { include: \"health,prometheus\" }",
+   "rubric": [
+    "Pool size x pods stays under 200, including rollout surge",
+    "Short connection-timeout",
+    "open-in-view: false",
+    "ddl-auto validate or none",
+    "Graceful shutdown with a timeout",
+    "Credentials from the environment",
+    "Only needed actuator endpoints exposed"
+   ],
+   "target_sec": 300,
+   "difficulty": 2,
+   "day": 7
+  },
+  {
+   "id": "d7-27",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: account API",
+   "mr": "spring-account-api",
+   "prompt": "Open the `drills/spring-account-api` MR. It adds profile and password endpoints. Review it with security in mind.",
+   "rubric": [
+    "Any user can read or edit another account by ID (no ownership check)",
+    "Request bound to the entity, so a client can set `role`",
+    "SQL injection in search",
+    "Password hashed with unsalted MD5",
+    "Password or reset token written to the log",
+    "Reset token from java.util.Random and never expires",
+    "Security config permits all of /accounts/**",
+    "Entity returned in the response, including passwordHash"
+   ],
+   "explain": "All present. The security config makes every other hole reachable without logging in. Ownership checks are the one automated scanners usually miss.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 7
+  },
+  {
+   "id": "d7-28",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: rate limiter",
+   "mr": "java-rate-limiter",
+   "prompt": "Open the `drills/java-rate-limiter` MR. This filter will sit in front of every request on 8 instances. Focus on concurrency and correctness.",
+   "rubric": [
+    "Check-then-act race on the counter (get, compare, put)",
+    "Plain HashMap mutated by many threads",
+    "Map grows forever: one entry per client, never evicted",
+    "Window reset is racy: several threads reset at once, iterating a map others are changing",
+    "Limit is per instance, so the real limit is 8x",
+    "Client identity taken from a spoofable X-Forwarded-For header",
+    "Fixed window allows a double burst at the boundary",
+    "Returns 500 (thrown exception) instead of 429 with Retry-After",
+    "Thread.sleep in the test makes it slow and flaky"
+   ],
+   "explain": "All present. The header trust is a full bypass: change the header on each request and you're never limited. The unbounded map turns the same trick into an out-of-memory attack.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 7
+  }
+ ]
+}

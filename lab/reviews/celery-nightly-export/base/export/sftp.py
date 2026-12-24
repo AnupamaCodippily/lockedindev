@@ -1,0 +1,3 @@
+def append(remote_path: str, line: str) -> None:
+    """Append one line to a file on the partner's SFTP server."""
+    ...

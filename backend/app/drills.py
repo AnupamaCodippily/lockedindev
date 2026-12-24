@@ -50,6 +50,7 @@ def _load() -> tuple[list[dict], dict[str, dict]]:
             except (OSError, json.JSONDecodeError):
                 continue
             packs.append({"day": pack.get("day"), "theme": pack.get("theme", p.stem),
+                          "track": pack.get("track"),  # None = the main day-by-day plan
                           "ids": [i["id"] for i in pack.get("items", [])]})
             for it in pack.get("items", []):
                 it.setdefault("day", pack.get("day"))
@@ -101,11 +102,17 @@ def _psave(p: dict) -> None:
 
 
 def today_day() -> int:
-    """Day N of the plan, counted from the first time you opened Drills."""
-    started = date.fromisoformat(_pload()["started_on"])
+    """Day N of the plan, counted from the first time you opened Drills, but never
+    more than one past the last day you worked on, so a break doesn't skip days."""
+    p = _pload()
     packs, _ = _load()
-    max_day = max([p["day"] or 0 for p in packs] or [1])
-    return max(1, min(max_day, (date.today() - started).days + 1))
+    main = {k["day"] for k in packs if not k["track"]}  # tracks are self-paced, outside the plan
+    today = date.today().isoformat()
+    started = date.fromisoformat(p["started_on"])
+    reached = max((a.get("day") or 0 for a in p["attempts"]
+                   if a.get("mode") == "day" and a.get("day") in main and a["at"][:10] < today), default=0)
+    max_day = max([d or 0 for d in main] or [1])
+    return max(1, min(max_day, reached + 1, (date.today() - started).days + 1))
 
 
 def skills() -> list[str]:
@@ -259,7 +266,7 @@ def stats() -> dict:
         ids = pk["ids"]
         done = sum(1 for i in ids if state.get(i, {}).get("seen"))
         clean = sum(1 for i in ids if state.get(i, {}).get("clean_streak", 0) > 0)
-        days.append({"day": pk["day"], "theme": pk["theme"], "total": len(ids), "done": done, "clean": clean})
+        days.append({"day": pk["day"], "theme": pk["theme"], "track": pk["track"], "total": len(ids), "done": done, "clean": clean})
 
     per_day: dict[str, dict] = {}
     for a in attempts:

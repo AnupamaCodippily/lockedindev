@@ -1,0 +1,495 @@
+{
+ "day": 13,
+ "theme": "OverlayFS, container networking and debugging",
+ "track": "Linux systems",
+ "items": [
+  {
+   "id": "d13-01",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "OverlayFS layers",
+   "prompt": "In an overlay mount, where does a file go when a container modifies one that came from the image?",
+   "options": [
+    "It is changed in place in lowerdir",
+    "It is copied to upperdir and changed there",
+    "It is written to merged, which is stored in RAM",
+    "It is written to workdir until the container stops"
+   ],
+   "answer": 1,
+   "explain": "`lowerdir` (the image) is never written. `merged` is the combined view. `workdir` is scratch space the kernel uses to make copy-ups atomic. Delete the container and `upperdir` goes with it.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-02",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Deleting an image file",
+   "prompt": "A container deletes `/etc/motd`, which came from the image. What does OverlayFS do?",
+   "options": [
+    "Removes it from the image layer",
+    "Creates a whiteout entry in upperdir",
+    "Sets its size to zero in upperdir",
+    "Refuses, since image layers are read-only"
+   ],
+   "answer": 1,
+   "explain": "A whiteout is a 0/0 character device that hides the lower file. The bytes stay in the image, which is why `RUN rm secret` in a later Dockerfile layer hides nothing.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-03",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Costly chmod",
+   "prompt": "`RUN chown -R app /opt/models` in a Dockerfile adds 3 GB to the image. Why?",
+   "options": [
+    "chown rewrites file contents in chunks",
+    "Changing metadata copies every file into the new layer",
+    "The build cache permanently stores a before and an after version",
+    "chown disables compression for the layer"
+   ],
+   "answer": 1,
+   "explain": "Copy-up works on whole files, even if only the owner changed. Use `COPY --chown=app` so they are written once.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-04",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Databases and the writable layer",
+   "prompt": "Why shouldn't Postgres keep its data in the container's writable layer?",
+   "options": [
+    "OverlayFS can't store files over 4 GB",
+    "Data is lost when the container is removed",
+    "fsync isn't supported on overlay mounts",
+    "The writable layer is held in memory"
+   ],
+   "answer": 1,
+   "explain": "A volume or bind mount bypasses OverlayFS completely, and lives on after the container.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-05",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "What veth is",
+   "prompt": "What does a veth pair do for a container?",
+   "options": [
+    "Encrypts traffic between two containers",
+    "Acts as a cable joining two network namespaces",
+    "Gives the container a slice of the physical NIC",
+    "Maps container ports to host ports"
+   ],
+   "answer": 1,
+   "explain": "One end becomes `eth0` in the container and the other plugs into a bridge such as `docker0` on the host. What goes in one end comes out of the other.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-06",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Publishing a port",
+   "prompt": "In Docker's default setup, what does `-p 8080:80` add on the host?",
+   "options": [
+    "A route to the container's subnet",
+    "A DNAT rule rewriting the destination to the container's IP",
+    "A veth pair dedicated to port 80",
+    "A process inside the container that listens on 8080 and forwards"
+   ],
+   "answer": 1,
+   "explain": "The packet's destination becomes `172.17.0.x:80`, and it's then forwarded over the bridge. Outbound traffic uses the reverse trick, masquerade (SNAT). Docker also runs a small userland proxy for some local cases.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-07",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Listening on localhost",
+   "prompt": "The app logs 'listening on 127.0.0.1:8000'. The port is published, but clients get connection reset or refused. Why?",
+   "options": [
+    "Docker needs an EXPOSE line before it can publish",
+    "The container has its own separate loopback",
+    "Port 8000 is reserved on the host",
+    "The app needs NET_BIND_SERVICE"
+   ],
+   "answer": 1,
+   "explain": "Forwarded traffic arrives on the container's `eth0`, not on its `lo`. Bind to `0.0.0.0`.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-08",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Firewall that doesn't block",
+   "prompt": "ufw denies port 5432, but a Postgres container published with `-p 5432:5432` is still reachable from the internet. Why?",
+   "options": [
+    "ufw rules only apply after a reboot",
+    "Docker's DNAT sends packets through FORWARD, not INPUT",
+    "Postgres opens the port as root, which overrides the firewall",
+    "ufw ignores ports above 1024"
+   ],
+   "answer": 1,
+   "explain": "ufw mostly filters INPUT, meaning traffic to the host itself. Publish on `127.0.0.1:5432:5432`, don't publish at all, or add rules to the `DOCKER-USER` chain.",
+   "target_sec": 25,
+   "difficulty": 3,
+   "day": 13
+  },
+  {
+   "id": "d13-09",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Refused or timed out",
+   "prompt": "`connect()` fails instantly with 'connection refused'. What does that tell you, compared with a timeout?",
+   "options": [
+    "A firewall silently dropped the packet",
+    "The host answered, but nothing is listening there",
+    "DNS returned an old record that points to another host",
+    "The server's accept queue is full"
+   ],
+   "answer": 1,
+   "explain": "Refused means a RST came back, so the network path works: check the port, the bind address and whether the process is up. A timeout means no answer: a firewall, security group, route or dead host.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-10",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Low 'free' memory",
+   "prompt": "`free -m` shows 200 MB free and 9,000 MB available. Is the machine short of memory?",
+   "options": [
+    "Yes: free is under 5%, so add RAM",
+    "No: most of it is cache that can be reclaimed",
+    "Yes, unless swap is also in use",
+    "It's impossible to say without the swap figures"
+   ],
+   "answer": 1,
+   "explain": "Linux uses spare RAM as page cache. `available` estimates what programs can get without swapping. To see real pressure, read `/proc/pressure/memory`.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-11",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Heap size for Elasticsearch",
+   "prompt": "An Elasticsearch node has 64 GB of RAM. Why give the heap about 30 GB, not 60?",
+   "options": [
+    "Java can't address more than 32 GB",
+    "Lucene also needs plenty of RAM as page cache",
+    "The kernel reserves half of all RAM",
+    "Garbage collection stops working on heaps larger than 32 GB"
+   ],
+   "answer": 1,
+   "explain": "Lucene reads its index files through the page cache, so RAM outside the heap is what makes searches fast. Under roughly 32 GB, the JVM can use compressed 4-byte pointers.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-12",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Disk full with space left",
+   "prompt": "Writes fail with 'No space left on device', but `df -h` shows 60% used. What do you check next?",
+   "options": [
+    "Whether the disk is mounted read-only",
+    "`df -i`, for inodes",
+    "`ulimit -f`, for the file size limit",
+    "`dmesg`, for a filesystem check"
+   ],
+   "answer": 1,
+   "explain": "Every file needs an inode, and millions of tiny files (sessions, caches) use them up. A process holding deleted files is a different problem: there, `df -h` itself shows full.",
+   "target_sec": 15,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-13",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Debugging a distroless container",
+   "prompt": "A container has no shell and no tools. How do you list its listening sockets from the host?",
+   "options": [
+    "docker exec with the host's PATH",
+    "nsenter -t <pid> -n ss -ltnp",
+    "chroot into its merged directory",
+    "Restart it with a debug image"
+   ],
+   "answer": 1,
+   "explain": "`-n` enters only the network namespace, so you still use the host's `ss`. In Kubernetes, `kubectl debug` attaches an ephemeral container for the same effect.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-14",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Reading strace",
+   "prompt": "`strace -p <pid>` on a hung service shows only `futex(0x7f..., FUTEX_WAIT, ...` and then nothing. What does it suggest?",
+   "options": [
+    "It's waiting for data from a socket or a slow database",
+    "The thread is waiting on a lock or another thread",
+    "It's in a tight loop in user code",
+    "The kernel is swapping it out"
+   ],
+   "answer": 1,
+   "explain": "A tight user-space loop shows no syscalls at all and 100% CPU. Socket waits show up as `read`, `recvfrom` or `epoll_wait`. Use `-f` to see every thread, then take a thread dump with jstack or py-spy. strace slows the target a lot.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-15",
+   "kind": "mcq",
+   "skill": "linux",
+   "title": "Privileged or one capability",
+   "prompt": "A container needs to change its own network routes. What's the least you should grant?",
+   "options": [
+    "--privileged",
+    "--cap-add=NET_ADMIN",
+    "--network=host",
+    "--user=root"
+   ],
+   "answer": 1,
+   "explain": "Root's power is split into about 40 capabilities. `--privileged` grants them all, turns off seccomp and exposes the host's devices, which is close to no container at all.",
+   "target_sec": 12,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-16",
+   "kind": "bug",
+   "skill": "linux",
+   "title": "Python service image",
+   "prompt": "Click the lines that bloat this image or leak data through its layers.",
+   "code": {
+    "lang": "dockerfile",
+    "src": "FROM python:3.12-slim\nCOPY id_rsa /root/.ssh/id_rsa\nRUN pip install git+ssh://git@github.com/acme/private-lib.git\nRUN rm /root/.ssh/id_rsa\nCOPY models/ /opt/models/\nRUN chown -R 10001 /opt/models\nRUN apt-get update && apt-get install -y gcc\nRUN apt-get purge -y gcc && rm -rf /var/lib/apt/lists/*\nUSER 10001\nCMD [\"python\", \"-m\", \"app\"]"
+   },
+   "bug_lines": [
+    [
+     2,
+     4
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "explain": "The key stays in the COPY layer; `rm` only adds a whiteout. Use `RUN --mount=type=ssh`. The `chown` copies every model into a second layer: use `COPY --chown=10001`. Installing and purging in separate RUNs keeps gcc in the image: do it in one RUN, or build in an earlier stage.",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-17",
+   "kind": "bug",
+   "skill": "linux",
+   "title": "Joining two namespaces",
+   "prompt": "`ping 10.0.0.1` from the `box` namespace fails. Click the lines at fault.",
+   "code": {
+    "lang": "bash",
+    "src": "ip netns add box\nip link add veth0 type veth peer name veth1\nip addr add 10.0.0.1/24 dev veth0\nip link set veth0 up\nip addr add 10.0.0.2/24 dev veth1\nip link set veth1 netns box\nip netns exec box ping -c1 10.0.0.1"
+   },
+   "bug_lines": [
+    [
+     5,
+     6
+    ]
+   ],
+   "explain": "Moving an interface to another namespace drops its addresses and sets it down. Move `veth1` first, then run `ip -n box addr add 10.0.0.2/24 dev veth1` and `ip -n box link set veth1 up`. Bring `lo` up too if the app needs localhost.",
+   "target_sec": 60,
+   "difficulty": 3,
+   "day": 13
+  },
+  {
+   "id": "d13-18",
+   "kind": "bug",
+   "skill": "linux",
+   "title": "Log shipper",
+   "prompt": "This shipper runs on every node. Disks fill up, and it eventually hits 'too many open files'. Click the lines responsible.",
+   "code": {
+    "lang": "python",
+    "src": "import glob, subprocess, time\n\nwhile True:\n    for path in glob.glob(\"/var/log/app/*.log\"):\n        f = open(path)\n        HANDLES.append(f)\n        subprocess.Popen([\"gzip\", \"-k\", path])\n        send(f.read())\n    time.sleep(10)"
+   },
+   "bug_lines": [
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "explain": "Files are kept open forever: that leaks descriptors, and deleted logs still use disk because something holds them. Use `with open(path)`. `gzip -k` keeps the original, isn't waited for (zombies), and nothing records what was already sent, so each loop reads whole files again. Track an offset and inode, and let logrotate do the rotation.",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-19",
+   "kind": "decision",
+   "skill": "linux",
+   "title": "Fix vm.max_map_count",
+   "prompt": "Elasticsearch won't start: 'vm.max_map_count is too low'. A teammate sets `privileged: true` and runs sysctl in the entrypoint. What do you ask for?",
+   "options": [
+    "Accept it, since the container can't start without that value",
+    "Set it on the host or node, and drop the privilege",
+    "Add only CAP_SYS_ADMIN to the container",
+    "Turn off Elasticsearch's bootstrap checks"
+   ],
+   "answer": 1,
+   "explain": "This sysctl isn't namespaced: changing it anywhere changes the whole host. It belongs in node configuration (`/etc/sysctl.d`, the node image, or a tightly scoped init step), not in an app that then keeps full host access.",
+   "rubric": [
+    "Knows it's host-wide",
+    "Least privilege",
+    "Config managed with the node",
+    "Explains why the check exists (mmap'd index files)"
+   ],
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-20",
+   "kind": "decision",
+   "skill": "linux",
+   "title": "What to learn next",
+   "prompt": "You know Python, Java and Node, and want solid systems knowledge in eight weeks. A friend says to learn Go first, because container tools are written in it. What do you do?",
+   "options": [
+    "Learn Go first, then read the runc source",
+    "Do the syscall labs in Python now, and learn Go later",
+    "Read a kernel textbook from cover to cover before writing any code",
+    "Take a Docker certification course"
+   ],
+   "answer": 1,
+   "explain": "The ideas (processes, namespaces, cgroups, IO) are the hard part and don't depend on the language. Python reaches the same syscalls through `os` and `ctypes`. Once the model is solid, Go is mostly syntax.",
+   "rubric": [
+    "Separates concepts from language",
+    "Hands-on from week one",
+    "One new thing at a time",
+    "A way to check understanding"
+   ],
+   "target_sec": 45,
+   "difficulty": 1,
+   "day": 13
+  },
+  {
+   "id": "d13-21",
+   "kind": "short",
+   "skill": "linux",
+   "title": "A packet's journey",
+   "prompt": "A client calls `host:8080`, published to port 80 in a container. Trace the request to the app and the reply back.",
+   "model_answer": "1. The packet reaches the host's NIC. In PREROUTING, Docker's DNAT rule rewrites the destination from host:8080 to 172.17.0.2:80, and conntrack remembers it.\n2. The routing decision is that 172.17.0.0/16 is on the bridge, so the packet goes through FORWARD, not INPUT. IP forwarding must be on.\n3. The bridge passes it to the host end of the veth pair, and it comes out as eth0 in the container's network namespace.\n4. The app's socket receives it, if it's bound to 0.0.0.0 or the container's IP.\n5. The reply goes to the container's default gateway (the bridge). Conntrack undoes the DNAT, so the client sees host:8080.\nOutbound calls the container starts itself use MASQUERADE in POSTROUTING, to look like the host.",
+   "rubric": [
+    "DNAT in PREROUTING",
+    "Forwarded over the bridge",
+    "veth into the namespace",
+    "Bind address matters",
+    "conntrack reverses the reply",
+    "MASQUERADE for outbound"
+   ],
+   "target_sec": 180,
+   "difficulty": 3,
+   "day": 13
+  },
+  {
+   "id": "d13-22",
+   "kind": "short",
+   "skill": "linux",
+   "title": "First 60 seconds on a slow box",
+   "prompt": "You SSH into a slow Linux server. List the commands you run in the first minute, and what each one rules in or out.",
+   "model_answer": "- `uptime`: load now, compared with 5 and 15 minutes ago. Getting worse or better?\n- `dmesg -T | tail`: OOM kills, disk errors, dropped connections.\n- `vmstat 1 5`: r (run queue) against cores; si/so (swapping); wa (IO wait); st (stolen by the hypervisor).\n- `mpstat -P ALL 1 3`: one hot core means a single-threaded bottleneck.\n- `pidstat 1 3` or `top`: which process?\n- `iostat -xz 1 3`: device await and queue size.\n- `free -m`: the available column, not free.\n- `ss -s` and `sar -n DEV 1 3`: socket counts and network throughput.\nFor every resource, ask three things: utilisation, saturation, errors (Brendan Gregg's USE method).",
+   "rubric": [
+    "Kernel log checked early",
+    "CPU: run queue and per-core view",
+    "Memory: available and swapping",
+    "Disk: latency and queue",
+    "Network or sockets",
+    "USE or another systematic method"
+   ],
+   "target_sec": 150,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-23",
+   "kind": "short",
+   "skill": "linux",
+   "title": "Node on four cores",
+   "prompt": "A Node service has 4 vCPUs but never goes far above 25% CPU, and latency climbs under load. Explain it and give options.",
+   "model_answer": "JavaScript runs on one thread, so one process can keep about one core busy: roughly 25% of four. The rest of the time requests queue behind the event loop. (libuv's 4-thread pool, for fs, dns.lookup and some crypto, and GC threads can use a bit more, so 25% isn't a hard cap.)\nConfirm: one thread at 100% in `top -H`, and rising event loop delay (`perf_hooks.monitorEventLoopDelay`).\nOptions: run more replicas with 1 CPU each (simplest on Kubernetes); use the cluster module or PM2 on a VM; move CPU-heavy work to worker_threads or a queue; profile and remove blocking calls such as sync fs or huge JSON.parse.\nSet `--max-old-space-size` below the container limit for each process.",
+   "rubric": [
+    "Single JS thread",
+    "25% is about one core of four",
+    "Knows about libuv or GC threads",
+    "Confirms with a per-thread view or loop delay",
+    "Replicas or cluster",
+    "Offloads CPU-heavy work"
+   ],
+   "target_sec": 150,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-24",
+   "kind": "lab",
+   "skill": "linux",
+   "title": "Copy-on-write by hand",
+   "prompt": "No root needed. Make `lower/` with files `a` and `b`, plus empty `upper/`, `work/` and `merged/`. Mount an overlay inside `unshare -Urm`, change `a`, delete `b`, create `c`. Leave the namespace and look at each directory. Use a native Linux path; under WSL2 that means your home folder, not `/mnt/c`.",
+   "verify": "cat lower/a      # unchanged\nls -la upper     # a (changed), b (character device 0,0 = whiteout), c\nls merged        # empty: the mount existed only in that namespace",
+   "rubric": [
+    "lower untouched",
+    "Copy-up seen in upper",
+    "Whiteout seen for the deleted file",
+    "Can explain why merged is empty outside",
+    "Relates it to image layers"
+   ],
+   "model_answer": "mkdir -p lower upper work merged\necho base > lower/a; echo gone > lower/b\nunshare -Urm bash -c '\n  mount -t overlay overlay -o lowerdir=lower,upperdir=upper,workdir=work merged\n  echo changed > merged/a; rm merged/b; echo new > merged/c\n  ls merged'\ncat lower/a; ls -la upper; ls merged",
+   "target_sec": 420,
+   "difficulty": 2,
+   "day": 13
+  },
+  {
+   "id": "d13-25",
+   "kind": "lab",
+   "skill": "linux",
+   "title": "Wire up a network namespace",
+   "prompt": "No root needed: `unshare -Urnm` gives you a private network to play in. Create a namespace `box`, join it with a veth pair on 10.9.0.0/24, and ping across. Then ping 1.1.1.1 from `box` and explain the error.",
+   "verify": "ip netns exec box ping -c1 10.9.0.1     # works\nip netns exec box ping -c1 1.1.1.1      # Network is unreachable: no default route\nip -n box route",
+   "rubric": [
+    "veth moved before it was given an address",
+    "Both ends up",
+    "Ping works across the pair",
+    "Explained the missing route",
+    "Can say what Docker adds: a bridge, forwarding, masquerade"
+   ],
+   "model_answer": "unshare -Urnm bash\n# `ip netns` needs a writable /run/netns\nmount -t tmpfs tmpfs /run && mkdir /run/netns\nip netns add box\nip link add veth0 type veth peer name veth1\nip link set veth1 netns box\nip addr add 10.9.0.1/24 dev veth0 && ip link set veth0 up\nip -n box addr add 10.9.0.2/24 dev veth1 && ip -n box link set veth1 up\nip netns exec box ping -c1 10.9.0.1\nip netns exec box ping -c1 1.1.1.1",
+   "target_sec": 600,
+   "difficulty": 3,
+   "day": 13
+  }
+ ]
+}

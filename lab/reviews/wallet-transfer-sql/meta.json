@@ -1,0 +1,6 @@
+{
+  "slug": "wallet-transfer-sql",
+  "title": "Wallet-to-wallet transfers",
+  "branch": "feat/transfers",
+  "description": "Users can send money to each other \ud83d\udcb8\n\n    - POST /transfers\n    - transfers table for history\n    - cleaned up the unused `nickname` column while I was in there\n    - the mobile app retries on timeout, so flaky networks are covered\n\n    wallets has about 40M rows in production."
+}

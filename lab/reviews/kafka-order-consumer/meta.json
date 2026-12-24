@@ -1,0 +1,6 @@
+{
+  "slug": "kafka-order-consumer",
+  "title": "Stream orders from Kafka instead of the nightly batch",
+  "branch": "feat/order-stream",
+  "description": "Stock is now reserved as orders arrive, not overnight.\n\n    - consumes `orders`, calls warehouse-api for each order, publishes to `stock-events`\n    - retries until the warehouse accepts it, so nothing gets lost\n    - tuned the producer for speed\n\n    Ran it against the dev topic for an hour with no errors."
+}

@@ -1,7 +1,7 @@
 """Authoring helpers for the DevLockIn drill dataset. Emits plain dicts."""
 from textwrap import dedent
 
-SKILLS = {"docker", "git", "python", "java", "spring", "celery", "aws", "opensearch", "systems", "review"}
+SKILLS = {"docker", "git", "python", "java", "spring", "celery", "aws", "opensearch", "systems", "review", "linux"}
 KINDS = {"mcq", "bug", "decision", "short", "config", "review", "lab"}
 
 

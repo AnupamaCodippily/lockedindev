@@ -1,0 +1,6 @@
+{
+  "slug": "spring-account-api",
+  "title": "Account endpoints: profile, search, password reset",
+  "branch": "feat/account-api",
+  "description": "Adds what the mobile team asked for:\n    - GET/PUT /accounts/{id}\n    - search for the support tool\n    - password reset by token\n\n    Opened up /accounts/** in the security config, because the app was getting 401s. Can tighten later."
+}

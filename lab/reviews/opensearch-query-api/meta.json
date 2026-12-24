@@ -1,0 +1,6 @@
+{
+  "slug": "opensearch-query-api",
+  "title": "Product search API (hybrid, multi-tenant)",
+  "branch": "feat/search-api",
+  "description": "New search endpoint, plus an admin endpoint to upsert a product.\n\n    - lexical and vector search\n    - each tenant sees only its own products\n    - power users can use the full query syntax (AND/OR, field:value)\n\n    Works well with the demo tenant."
+}

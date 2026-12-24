@@ -1,0 +1,3 @@
+def embed(text: str) -> list[float]:
+    """Return a 384-dimension embedding for the text."""
+    ...

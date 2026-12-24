@@ -166,26 +166,39 @@ function Launcher(props: {
   start: (m: DrillMode, day?: number) => void;
 }) {
   const { meta, skill, setSkill, speedN, setSpeedN, start } = props;
+  const tracks = [...new Set(meta.days.map((d) => d.track))]; // null (the main plan) sorts first by day
   return (
     <>
-      <div className="grid">
-        {meta.days.map((d) => (
-          <div key={d.day} className={`card day-card ${d.day === meta.today_day ? "today" : ""}`}>
-            <div className="day-head">
-              <strong>Day {d.day}</strong>
-              {d.day === meta.today_day && <span className="pill">today</span>}
-            </div>
-            <div className="small muted">{d.theme}</div>
-            <div className="bar">
-              <div className="bar-fill" style={{ width: `${(100 * d.done) / Math.max(1, d.total)}%` }} />
-            </div>
-            <div className="small muted">
-              {d.done}/{d.total} attempted · {d.clean} clean
-            </div>
-            <button onClick={() => start("day", d.day)}>Start day {d.day}</button>
+      {tracks.map((track) => (
+        <section key={track ?? "plan"}>
+          {track && (
+            <>
+              <h2>{track}</h2>
+              <p className="small muted">Self-paced track, separate from the day plan. Start it whenever you like.</p>
+            </>
+          )}
+          <div className="grid">
+            {meta.days
+              .filter((d) => d.track === track)
+              .map((d, i) => (
+                <div key={d.day} className={`card day-card ${d.day === meta.today_day ? "today" : ""}`}>
+                  <div className="day-head">
+                    <strong>{track ? `Part ${i + 1}` : `Day ${d.day}`}</strong>
+                    {d.day === meta.today_day && <span className="pill">today</span>}
+                  </div>
+                  <div className="small muted">{d.theme}</div>
+                  <div className="bar">
+                    <div className="bar-fill" style={{ width: `${(100 * d.done) / Math.max(1, d.total)}%` }} />
+                  </div>
+                  <div className="small muted">
+                    {d.done}/{d.total} attempted · {d.clean} clean
+                  </div>
+                  <button onClick={() => start("day", d.day)}>{track ? `Start part ${i + 1}` : `Start day ${d.day}`}</button>
+                </div>
+              ))}
           </div>
-        ))}
-      </div>
+        </section>
+      ))}
 
       <div className="grid">
         <div className="card">
@@ -613,7 +626,7 @@ function StatsView({ onReset }: { onReset: () => void }) {
   useEffect(load, [load]);
 
   async function reset() {
-    if (!window.confirm("Wipe all drill progress and restart the 5-day plan from today?")) return;
+    if (!window.confirm("Wipe all drill progress and restart the plan from day 1 today?")) return;
     await api.drillReset(false);
     load();
     onReset();

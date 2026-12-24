@@ -1,0 +1,9 @@
+services:
+  worker:
+    image: registry.example.com/export:1.8.0
+    command: celery -A export.celery_app worker --concurrency=4
+    deploy: { replicas: 3 }
+  beat:
+    image: registry.example.com/export:1.8.0
+    command: celery -A export.celery_app beat
+    deploy: { replicas: 2 }

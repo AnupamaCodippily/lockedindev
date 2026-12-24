@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: checkout
+          image: registry.example.com/checkout:2.14.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms1g -Xmx1g"
+          envFrom:
+            - configMapRef:
+                name: checkout-config
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { memory: 768Mi }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8081 }
+          livenessProbe:
+            httpGet: { path: /health/payment-provider, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 2

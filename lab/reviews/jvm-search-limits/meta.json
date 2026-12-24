@@ -1,0 +1,6 @@
+{
+  "slug": "jvm-search-limits",
+  "title": "Containerise search + gateway with resource limits",
+  "branch": "feat/search-limits",
+  "description": "Puts the search node (JVM, Lucene) and the Node.js gateway into containers with proper limits.\n\n    - search kept getting OOM-killed in testing, so I turned the killer off for it\n    - gave the gateway 4 CPUs, because it was slow under load\n    - the sysctl from the Elasticsearch docs is set at startup\n\n    Host: 16 cores, 64 GB RAM, 8 GB swap."
+}

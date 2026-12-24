@@ -1,0 +1,6 @@
+{
+  "slug": "terraform-web-stack",
+  "title": "Terraform for the production web stack",
+  "branch": "feat/prod-infra",
+  "description": "First production environment, all in Terraform.\n\n    - web instance + Postgres + bucket for customer files\n    - SSH open so that we can debug\n    - admin role on the instance for now, since I kept hitting AccessDenied\n\n    Applied from my laptop to a sandbox account and it came up fine."
+}

@@ -1,0 +1,6 @@
+{
+  "slug": "linux-entrypoint-init",
+  "title": "Run the worker and its metrics helper in one container",
+  "branch": "feat/entrypoint",
+  "description": "Packages the PDF worker \ud83d\udce6\n\n    - `entrypoint.sh` starts the metrics helper and the worker, and restarts the worker if it crashes\n    - cleans up on exit\n    - raised the open-files limit, since we kept hitting 'too many open files' after a day or so\n\n    Jobs take 20-40 seconds each. The container has been up for 3 days without a restart, so it's stable."
+}

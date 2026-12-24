@@ -1,0 +1,27 @@
+stages: [test, build, deploy]
+
+variables:
+  AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
+  AWS_SECRET_ACCESS_KEY: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+  IMAGE: registry.example.com/orders-api:latest
+
+test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements.txt
+    - pytest || true
+
+build:
+  stage: build
+  image: docker:27
+  services: ["docker:27-dind"]
+  script:
+    - echo "$REGISTRY_PASSWORD" | docker login -u ci --password-stdin registry.example.com
+    - docker build -t $IMAGE .
+    - docker push $IMAGE
+
+deploy-production:
+  stage: deploy
+  script:
+    - ./scripts/deploy.sh

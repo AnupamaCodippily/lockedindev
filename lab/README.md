@@ -4,7 +4,7 @@ A local "work environment" for the review and hands-on drills.
 
 | Service | URL | What it's for |
 |---|---|---|
-| GitLab CE | http://localhost:8929 (root / `LockIn-Lab-2026!x`) | 5 seeded merge requests to review under `drills/` |
+| GitLab CE | http://localhost:8929 (root / `LockIn-Lab-2026!x`) | 17 seeded merge requests to review under `drills/` |
 | AWS emulator ([Moto](https://github.com/getmoto/moto) server) | http://localhost:4566 | SQS / S3 / DynamoDB / IAM labs with the real `aws` CLI |
 | Redis | localhost:6379 | Celery broker |
 | Celery workers ×2 | `docker compose … logs -f worker` | prefetch-starvation lab (d3-21) |

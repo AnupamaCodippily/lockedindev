@@ -10,6 +10,7 @@ backend/data/
 
 # Node / Vite
 node_modules/
+*.tsbuildinfo
 frontend/dist/
 frontend/.vite/
 

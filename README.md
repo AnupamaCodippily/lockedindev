@@ -9,7 +9,7 @@ and open each feature in the browser.
 - **Drills ⏱ (zero tokens)** — a timed practice loop for senior/staff work: spot bugs, make
   calls, write configs from memory, review real merge requests in a local GitLab, and run
   AWS labs against a local emulator. Wrong or slow answers come back until they're right
-  *and* fast. Ships with a 5-day, 131-item set. See [`drills/`](./drills/README.md) and
+  *and* fast. Ships with a 10-day plan plus a Linux systems track (351 items). See [`drills/`](./drills/README.md) and
   [`lab/`](./lab/README.md). No API key needed.
 - **Chat with a cast of agents** — Coach (blunt mentor), Professor (papers/explainer),
   Davey 🤓 (nerdy friend), Juno 🐣 (junior whose code you review), Drake 🐉 (principal who
@@ -58,7 +58,7 @@ Protect yourself:
 
 | Need | Version | Notes |
 |---|---|---|
-| **Node.js + npm** | Node 18 or 20 (LTS) | For the frontend. `npm` ships with Node. |
+| **Node.js + npm** | Node 20.19+ or 22.12+ | For the frontend. `npm` ships with Node. |
 | **Python** | **3.11 or 3.12 recommended** | 3.10+ works. On very new Python (3.13/3.14) some wheels (`psycopg`, embeddings) may not exist yet — prefer 3.11/3.12. |
 | **Anthropic API key** | — | Create one at [console.anthropic.com](https://console.anthropic.com/) → API keys. **Anthropic/Claude is currently the only supported provider** (bring-your-own-model is designed in, but no other provider is wired up yet). |
 | **Docker Desktop** | any recent | **Optional.** Only needed for the Postgres database. Without it, data lives in local JSON files under `backend/data/`. |

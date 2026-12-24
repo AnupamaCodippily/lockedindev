@@ -220,6 +220,7 @@ export interface DrillResult {
 export interface DrillDay {
   day: number;
   theme: string;
+  track: string | null; // null = main plan; otherwise a self-paced track
   total: number;
   done: number;
   clean: number;

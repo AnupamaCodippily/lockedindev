@@ -1,0 +1,3 @@
+def current_user():
+    """FastAPI dependency: returns the logged-in user (id, email) or raises 401."""
+    ...

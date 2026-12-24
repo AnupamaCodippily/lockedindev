@@ -1,0 +1,599 @@
+{
+ "day": 8,
+ "theme": "Python in production and Celery at scale",
+ "items": [
+  {
+   "id": "d8-01",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "Unbound local",
+   "prompt": "What happens when `bump()` is called?",
+   "options": [
+    "It prints 0, then 1",
+    "UnboundLocalError",
+    "It prints 0 and the global stays 0",
+    "NameError on `total += 1`"
+   ],
+   "answer": 1,
+   "explain": "Assigning to `total` anywhere in the function makes it local for the whole body, so the print reads it before assignment. Use `global`, or better, pass and return the value.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "code": {
+    "lang": "python",
+    "src": "total = 0\n\ndef bump():\n    print(total)\n    total += 1"
+   },
+   "day": 8
+  },
+  {
+   "id": "d8-02",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "List multiplication",
+   "prompt": "After `grid = [[0] * 3] * 3; grid[0][0] = 1`, what is `grid[2][0]`?",
+   "options": [
+    "0",
+    "1",
+    "None",
+    "IndexError"
+   ],
+   "answer": 1,
+   "explain": "The outer `* 3` copies a reference to the same inner list three times. Use `[[0] * 3 for _ in range(3)]`.",
+   "target_sec": 12,
+   "difficulty": 1,
+   "day": 8
+  },
+  {
+   "id": "d8-03",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "gather and failures",
+   "prompt": "`await asyncio.gather(a(), b(), c())` (default args) and `b` raises. What happens to `a` and `c`?",
+   "options": [
+    "Both are cancelled immediately",
+    "They keep running, but their results are lost to the caller",
+    "gather waits for both, then raises",
+    "Their results are returned with None for b"
+   ],
+   "answer": 1,
+   "explain": "The first exception propagates and the siblings carry on unattended. `asyncio.TaskGroup` (3.11+) cancels siblings and waits; `return_exceptions=True` collects everything.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-04",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "Vanishing background task",
+   "prompt": "A task created by `asyncio.create_task(send())` sometimes never finishes, with no error. Most likely reason?",
+   "options": [
+    "create_task only schedules on the next loop start",
+    "Nothing holds a reference to it, so it may be garbage collected",
+    "Tasks are limited to one per event loop iteration",
+    "Exceptions in tasks stop the event loop"
+   ],
+   "answer": 1,
+   "explain": "The event loop keeps only weak references to tasks. Store the task in a set and discard it in a done callback, or use a TaskGroup.",
+   "target_sec": 25,
+   "difficulty": 3,
+   "day": 8
+  },
+  {
+   "id": "d8-05",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "requests timeout",
+   "prompt": "What is the default timeout of `requests.get(url)`?",
+   "options": [
+    "30 seconds",
+    "None: it can wait forever",
+    "60 seconds to connect, 60 to read",
+    "Whatever `socket` picks, normally 5 seconds"
+   ],
+   "answer": 1,
+   "explain": "Always pass `timeout=(connect, read)`. Note the read timeout is per socket read, not a total deadline.",
+   "target_sec": 10,
+   "difficulty": 1,
+   "day": 8
+  },
+  {
+   "id": "d8-06",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "Threads or processes",
+   "prompt": "You need to hash 10,000 large files' already-loaded contents with a pure-Python algorithm on 8 cores, using a standard (GIL) CPython build. Best tool?",
+   "options": [
+    "ThreadPoolExecutor",
+    "ProcessPoolExecutor",
+    "asyncio.gather",
+    "A single thread with a bigger buffer"
+   ],
+   "answer": 1,
+   "explain": "Pure-Python CPU work holds the GIL, so threads don't run it in parallel. (hashlib's C code releases the GIL for large inputs, so there threads would work.) Watch the pickling cost of large arguments.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-07",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "Naive datetimes",
+   "prompt": "What is wrong with `datetime.utcnow()` for storing timestamps?",
+   "options": [
+    "It returns local time on Windows",
+    "It returns a value with no timezone attached",
+    "It has only one-second resolution",
+    "It drifts after daylight saving changes"
+   ],
+   "answer": 1,
+   "explain": "Later code (such as `.timestamp()`) treats the naive value as local time. Use `datetime.now(timezone.utc)`. `utcnow` is deprecated since 3.12.",
+   "target_sec": 15,
+   "difficulty": 1,
+   "day": 8
+  },
+  {
+   "id": "d8-08",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "except Exception and cancellation",
+   "prompt": "In Python 3.8+, does `except Exception:` around an `await` swallow task cancellation?",
+   "options": [
+    "Yes, always",
+    "No: CancelledError derives from BaseException",
+    "Only when the task has a timeout",
+    "Yes, unless you call `task.uncancel()`"
+   ],
+   "answer": 1,
+   "explain": "It moved to BaseException in 3.8. A bare `except:` still swallows it, which stops shutdown and timeouts from working. If you catch CancelledError to clean up, re-raise it.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-09",
+   "kind": "mcq",
+   "skill": "python",
+   "title": "FastAPI def vs async def",
+   "prompt": "A FastAPI endpoint calls a blocking DB driver. Which signature is safer?",
+   "options": [
+    "`async def`, since FastAPI awaits it",
+    "Plain `def`, which runs in a thread pool",
+    "Either, as Starlette detects blocking calls",
+    "`async def` with `await asyncio.sleep(0)` first"
+   ],
+   "answer": 1,
+   "explain": "Plain `def` endpoints run in a worker thread pool, so they don't block the event loop. The pool is limited (40 threads by default), so it's still a capacity ceiling.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-10",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "Publishing inside a transaction",
+   "prompt": "`task.delay(order.id)` is called inside `transaction.atomic()`. The worker sometimes raises DoesNotExist. Best fix?",
+   "options": [
+    "Add countdown=5 to the call",
+    "Publish with transaction.on_commit",
+    "Pass the whole order object instead",
+    "Set task_acks_late to True"
+   ],
+   "answer": 1,
+   "explain": "The worker can start before the row is committed. A countdown only makes the race rarer. `on_commit` also avoids enqueuing work for a rolled-back order.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-11",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "Pool for IO tasks",
+   "prompt": "Tasks spend 95% of their time waiting on HTTP. Which worker setup gets the most throughput per GB of RAM?",
+   "options": [
+    "prefork with concurrency 100",
+    "gevent with concurrency 200",
+    "solo, with one container per task",
+    "prefork with autoscale 4 to 16"
+   ],
+   "answer": 1,
+   "explain": "Greenlets are cheap while waiting; each prefork child is a full process. Check that your libraries cooperate with monkey-patching, and note that soft time limits aren't supported under gevent.",
+   "target_sec": 25,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-12",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "Worker lost",
+   "prompt": "A prefork child is OOM-killed mid-task. The task has `acks_late=True` and nothing else set. What happens to the message?",
+   "options": [
+    "It is redelivered to another worker",
+    "It is acked and the task is marked failed",
+    "It stays unacked until the broker restarts",
+    "It moves to the dead-letter queue"
+   ],
+   "answer": 1,
+   "explain": "By default Celery acks when a child dies, to avoid a poison task killing workers forever. Set `task_reject_on_worker_lost=True` to requeue, and only with a delivery cap or DLQ.",
+   "target_sec": 30,
+   "difficulty": 3,
+   "day": 8
+  },
+  {
+   "id": "d8-13",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "Stale work",
+   "prompt": "A 3-hour outage leaves thousands of 'refresh dashboard' tasks queued, one per minute per user. How do you stop them all running on recovery?",
+   "options": [
+    "Lower the worker's prefetch multiplier",
+    "Set `expires` when publishing",
+    "Set a shorter visibility timeout",
+    "Raise the worker concurrency to clear them faster"
+   ],
+   "answer": 1,
+   "explain": "Expired tasks are discarded when a worker receives them. Set it a little under the schedule interval for periodic work whose value fades.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-14",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "rate_limit scope",
+   "prompt": "A vendor allows 100 calls/min. You set `rate_limit='100/m'` on the task and run 5 workers. What rate can you reach?",
+   "options": [
+    "100/min",
+    "500/min",
+    "20/min",
+    "100/min per queue"
+   ],
+   "answer": 1,
+   "explain": "The limit applies per worker instance, not globally. Use a dedicated queue with one worker, divide the limit, or use a shared token bucket in Redis.",
+   "target_sec": 20,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-15",
+   "kind": "mcq",
+   "skill": "celery",
+   "title": "Priority work",
+   "prompt": "Password-reset emails wait behind 200k report tasks. Most robust fix?",
+   "options": [
+    "Set priority=9 on the email task",
+    "Route emails to their own queue and workers",
+    "Raise concurrency on the existing workers",
+    "Split the reports into smaller tasks"
+   ],
+   "answer": 1,
+   "explain": "Dedicated workers guarantee capacity whatever the reports do. Broker priorities depend on the broker, and prefetched messages ignore them.",
+   "target_sec": 20,
+   "difficulty": 1,
+   "day": 8
+  },
+  {
+   "id": "d8-16",
+   "kind": "bug",
+   "skill": "python",
+   "title": "HTTP fetcher",
+   "prompt": "Click the lines that will hurt in production.",
+   "code": {
+    "lang": "python",
+    "src": "import requests\n\n_cache = {}\n\ndef fetch_profile(user_id):\n    if user_id in _cache:\n        return _cache[user_id]\n    for attempt in range(5):\n        try:\n            r = requests.get(f\"https://api.example.com/u/{user_id}\", verify=False)\n            data = r.json()\n            _cache[user_id] = data\n            return data\n        except:\n            pass\n    return {}"
+   },
+   "bug_lines": [
+    [
+     3
+    ],
+    [
+     10
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     14,
+     15
+    ],
+    [
+     16
+    ]
+   ],
+   "explain": "The module-level dict never evicts or expires. The request has no timeout and disables TLS checks. Status isn't checked, so a JSON error body gets cached as a profile forever: call `raise_for_status()`. The bare `except: pass` hides every failure and retries with no backoff. Returning `{}` makes 'API down' look like 'empty profile'.",
+   "target_sec": 75,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-17",
+   "kind": "bug",
+   "skill": "python",
+   "title": "SQL and files",
+   "prompt": "Click every line with a security or correctness problem.",
+   "code": {
+    "lang": "python",
+    "src": "import os, pickle, sqlite3, subprocess\n\ndef export(db, user, fmt, upload):\n    prefs = pickle.loads(upload.read())\n    cur = db.execute(f\"SELECT * FROM orders WHERE user = '{user}'\")\n    path = os.path.join(\"/srv/exports\", prefs[\"filename\"])\n    f = open(path, \"w\")\n    for row in cur:\n        f.write(\",\".join(map(str, row)) + \"\\n\")\n    subprocess.run(f\"convert {path} --to {fmt}\", shell=True)\n    return path"
+   },
+   "bug_lines": [
+    [
+     4
+    ],
+    [
+     5
+    ],
+    [
+     6
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     10
+    ]
+   ],
+   "explain": "Unpickling an upload is remote code execution: use JSON. The f-string query is SQL injection. `filename` can be `../../etc/cron.d/x` or an absolute path, which `join` honours. The file is never closed, so the converter may read an unflushed, truncated file: use `with`. `shell=True` with user input is command injection: pass a list.",
+   "target_sec": 75,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-18",
+   "kind": "bug",
+   "skill": "python",
+   "title": "Async worker",
+   "prompt": "This service freezes under load and leaks connections. Click the lines responsible.",
+   "code": {
+    "lang": "python",
+    "src": "import asyncio, aiohttp, time\n\nasync def fetch(url):\n    session = aiohttp.ClientSession()\n    async with session.get(url) as r:\n        return await r.json()\n\nasync def main(urls):\n    results = await asyncio.gather(*[fetch(u) for u in urls])\n    for r in results:\n        save(r)\n        time.sleep(0.05)\n    return len(results)"
+   },
+   "bug_lines": [
+    [
+     4
+    ],
+    [
+     9
+    ],
+    [
+     12
+    ]
+   ],
+   "explain": "A session per request that's never closed leaks sockets and defeats connection reuse: share one with `async with`. `gather` over every URL launches them all at once: bound it with a semaphore. `time.sleep` blocks the whole event loop: use `await asyncio.sleep`. (If `save` does blocking IO, it has the same problem.)",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-19",
+   "kind": "bug",
+   "skill": "celery",
+   "title": "Import pipeline",
+   "prompt": "Click the lines that cause duplicates, stuck chords or broker trouble.",
+   "code": {
+    "lang": "python",
+    "src": "@app.task(bind=True, acks_late=True)\ndef import_file(self, path):\n    rows = open(path).read()\n    chord(\n        (import_row.s(r) for r in rows.splitlines()),\n        finish.s(path),\n    ).get()\n\n@app.task(ignore_result=True)\ndef import_row(row):\n    Customer.objects.create(**parse(row))\n\n@app.task\ndef finish(results, path):\n    os.remove(path)"
+   },
+   "bug_lines": [
+    [
+     3
+    ],
+    [
+     7
+    ],
+    [
+     9
+    ],
+    [
+     11
+    ]
+   ],
+   "explain": "The path is local to one machine, and the whole file is read into memory: pass an object-storage key and stream it. `.get()` inside a task blocks a slot and can deadlock the pool (Celery raises RuntimeError by default). Chord header tasks must store results, so `ignore_result=True` breaks the chord. `create` with acks_late duplicates rows on redelivery: upsert on a natural key. One message per row is also chatty, so chunk it.",
+   "target_sec": 90,
+   "difficulty": 3,
+   "day": 8
+  },
+  {
+   "id": "d8-20",
+   "kind": "bug",
+   "skill": "python",
+   "title": "Tests that prove nothing",
+   "prompt": "Click the lines that make these tests worthless or flaky.",
+   "code": {
+    "lang": "python",
+    "src": "@patch(\"shop.orders.calculate_total\", return_value=90)\ndef test_discount(mock_total):\n    assert calculate_total([Item(100)], code=\"TEN\") is not None\n\ndef test_expiry():\n    c = Coupon(expires=datetime(2030, 1, 1))\n    assert c.is_valid()\n\ndef test_rejects_negative():\n    try:\n        Order(quantity=-1)\n    except ValueError:\n        pass"
+   },
+   "bug_lines": [
+    [
+     1,
+     3
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     10,
+     11,
+     12,
+     13
+    ]
+   ],
+   "explain": "The first test patches the function it claims to test, then checks only `is not None`. The second depends on today's date and starts failing on 2030-01-01: inject or freeze the clock. The third passes even when nothing is raised: use `with pytest.raises(ValueError)`.",
+   "target_sec": 60,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-21",
+   "kind": "decision",
+   "skill": "celery",
+   "title": "Celery or a workflow engine",
+   "prompt": "An onboarding flow has 9 steps over 3 days: waiting for emails, human approval, retries and compensation. It is currently Celery chains plus a status column, and it keeps getting stuck. What next?",
+   "options": [
+    "Add more states and a cron job that nudges stuck rows",
+    "Move this flow to a durable workflow engine",
+    "Rewrite it as one long-running Celery task",
+    "Replace Celery with Kafka across the company"
+   ],
+   "answer": 1,
+   "explain": "Long waits, human steps and compensation are what Temporal or Step Functions persist for you. Keep Celery for short, independent jobs. A better status column works too, but you'd slowly be building a workflow engine.",
+   "rubric": [
+    "Separates jobs from workflows",
+    "Durable timers and state",
+    "Counts the cost of running a new system",
+    "Migrates only this flow, new runs first"
+   ],
+   "target_sec": 75,
+   "difficulty": 3,
+   "day": 8
+  },
+  {
+   "id": "d8-22",
+   "kind": "decision",
+   "skill": "python",
+   "title": "A slow endpoint",
+   "prompt": "A Python endpoint takes 900 ms. A teammate proposes rewriting it in Go. What do you do first?",
+   "options": [
+    "Agree, but limit the rewrite to that endpoint",
+    "Profile a real request and see where time goes",
+    "Move it to async to make better use of the CPU",
+    "Put a 60-second cache in front of the endpoint"
+   ],
+   "answer": 1,
+   "explain": "Most slow endpoints wait on IO: N+1 queries, serial HTTP calls. A language change fixes none of that. py-spy or a trace answers it in minutes.",
+   "rubric": [
+    "Measures before choosing",
+    "Separates IO wait from CPU",
+    "Names a tool",
+    "Sets a target latency"
+   ],
+   "target_sec": 45,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-23",
+   "kind": "short",
+   "skill": "celery",
+   "title": "Queue is growing",
+   "prompt": "Celery queue depth has been climbing for an hour. Walk through your triage.",
+   "model_answer": "Arrival rate is above completion rate. Find out which side changed.\n1. Impact: which queue, age of the oldest message, is anything user-facing waiting?\n2. Are workers alive and consuming? `celery -A app inspect active` / `reserved`; check restarts and OOM kills.\n3. Did arrivals jump? A deploy, a backfill, or a retry storm (look at the retry rate).\n4. Did tasks slow down? Compare runtime p50/p95; check the database, downstream APIs and missing timeouts. All slots stuck on one slow dependency is common.\n5. Mitigate: scale workers only if the downstream can take it; otherwise shed or pause low-value tasks, move the noisy task to its own queue, purge expired work.\n6. Afterwards: alert on oldest-message age, add time limits, isolate queues.",
+   "rubric": [
+    "Frames it as arrival vs completion rate",
+    "Checks workers are alive",
+    "Looks for a retry storm or backfill",
+    "Checks task runtime and dependencies",
+    "Scaling may hurt the downstream",
+    "Alerts on age, not just depth"
+   ],
+   "target_sec": 150,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-24",
+   "kind": "short",
+   "skill": "python",
+   "title": "Explain the GIL to a colleague",
+   "prompt": "A colleague says 'Python can't do concurrency because of the GIL'. Correct them in under two minutes.",
+   "model_answer": "The GIL lets one thread at a time run Python bytecode in a process. It limits CPU parallelism, not concurrency.\n- IO-bound: threads release the GIL while waiting, so threads or asyncio work well.\n- CPU-bound pure Python: use processes. NumPy and other C extensions often release the GIL, so threads can help there.\n- It doesn't make your code thread-safe: `x += 1` is several bytecodes and can lose updates.\n- Free-threaded builds (3.13+) remove the GIL, but they're a separate build and extensions must support them.",
+   "rubric": [
+    "Concurrency vs parallelism",
+    "Released during IO",
+    "Processes or C extensions for CPU work",
+    "Not a substitute for locks",
+    "Knows about free-threaded builds"
+   ],
+   "target_sec": 90,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-25",
+   "kind": "config",
+   "skill": "python",
+   "title": "Resilient HTTP helper",
+   "prompt": "Write a Python helper `get_json(url)` using `requests` with: a reused session, connect and read timeouts, limited retries with backoff on 502/503/504 for GET, and an exception on 4xx/5xx.",
+   "model_answer": "import requests\nfrom requests.adapters import HTTPAdapter\nfrom urllib3.util.retry import Retry\n\n_retry = Retry(\n    total=3,\n    backoff_factor=0.5,\n    status_forcelist=(502, 503, 504),\n    allowed_methods=(\"GET\",),\n    respect_retry_after_header=True,\n)\n_session = requests.Session()\n_session.mount(\"https://\", HTTPAdapter(max_retries=_retry, pool_maxsize=20))\n\ndef get_json(url: str) -> dict:\n    resp = _session.get(url, timeout=(2, 5))\n    resp.raise_for_status()\n    return resp.json()",
+   "rubric": [
+    "Session reused across calls",
+    "Separate connect and read timeouts",
+    "Bounded retries with backoff",
+    "Retries only idempotent methods",
+    "raise_for_status before parsing",
+    "TLS verification left on"
+   ],
+   "target_sec": 240,
+   "difficulty": 2,
+   "day": 8
+  },
+  {
+   "id": "d8-26",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: FastAPI uploads",
+   "mr": "fastapi-upload-service",
+   "prompt": "Open the `drills/fastapi-upload-service` MR. It lets customers upload documents and get a thumbnail. Review it.",
+   "rubric": [
+    "Path traversal through the client-supplied filename",
+    "Whole upload read into memory with no size limit",
+    "Blocking subprocess and file IO inside `async def`",
+    "Shell command built from the filename (injection)",
+    "Download endpoint has no authorisation check",
+    "CORS allows any origin with credentials",
+    "Errors returned as HTTP 200 with internals in the message",
+    "In-memory metadata dict is lost on restart and not shared between workers"
+   ],
+   "explain": "All present. The filename appears in both the path and the shell command, so a single upload can run code on the server. Generate your own names and never trust the client's.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 8
+  },
+  {
+   "id": "d8-27",
+   "kind": "review",
+   "skill": "review",
+   "title": "MR: nightly export",
+   "mr": "celery-nightly-export",
+   "prompt": "Open the `drills/celery-nightly-export` MR. It exports customer data to a partner every night. Review it.",
+   "rubric": [
+    "Two beat instances (2 replicas) will schedule everything twice",
+    "Loads every customer into memory (`list(...all())`)",
+    "Not idempotent: a retry uploads or appends duplicates",
+    "Retries immediately with no backoff and no limit",
+    "Lock has no expiry, so a crash blocks all future exports",
+    "Naive local time decides 'yesterday' (timezone and DST bug)",
+    "Personal data written to the log",
+    "Failure is swallowed, so nobody learns the export is missing"
+   ],
+   "explain": "All present. The lock without an expiry is the sneaky one: one crash and the export silently never runs again, because the 'already running' branch returns success.",
+   "target_sec": 900,
+   "difficulty": 3,
+   "day": 8
+  },
+  {
+   "id": "d8-28",
+   "kind": "lab",
+   "skill": "python",
+   "title": "Profile, then fix",
+   "prompt": "Save this as `slow.py`, find the hot spot with a profiler, and make it at least 20x faster without changing the output.\n\n    ```python\n    def common(a, b):\n        out = []\n        for x in a:\n            if x in b and x not in out:\n                out.append(x)\n        return out\n\n    if __name__ == \"__main__\":\n        a = list(range(0, 12000, 2))\n        b = list(range(0, 12000, 3))\n        print(len(common(a, b)))\n    ```",
+   "verify": "python -m cProfile -s tottime slow.py | head -12\n# output stays 2000 before and after",
+   "rubric": [
+    "Profiled before editing",
+    "Named the cause: `in` on a list is a linear scan",
+    "Used sets and kept the order",
+    "Measured the speed-up"
+   ],
+   "model_answer": "def common(a, b):\n    b = set(b)\n    return list(dict.fromkeys(x for x in a if x in b))",
+   "target_sec": 300,
+   "difficulty": 2,
+   "day": 8
+  }
+ ]
+}

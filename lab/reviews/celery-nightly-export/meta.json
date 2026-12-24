@@ -1,0 +1,6 @@
+{
+  "slug": "celery-nightly-export",
+  "title": "Nightly customer export to partner",
+  "branch": "feat/partner-export",
+  "description": "Sends yesterday's new customers to the partner's SFTP every night at 01:00.\n\n    - beat runs with 2 replicas for high availability\n    - Redis lock so that it never runs twice\n    - retries if the partner is down\n\n    Tested with 50 customers."
+}

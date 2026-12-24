@@ -1,0 +1,6 @@
+{
+  "slug": "k8s-checkout-rollout",
+  "title": "Move checkout to Kubernetes",
+  "branch": "feat/k8s-manifests",
+  "description": "Manifests for moving checkout off the VMs.\n\n    - 3 replicas, autoscaling, disruption budget\n    - liveness also checks the payment provider, so we notice when they are down\n    - quick shutdown, so rollouts are fast\n\n    `kubectl apply` works on the dev cluster."
+}

@@ -1,0 +1,26 @@
+services:
+  search:
+    build: ./search
+    privileged: true
+    mem_limit: 4g
+    cpus: 2
+    oom_kill_disable: true
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms4g -Xmx4g -XX:-UseContainerSupport"
+      SEARCH_THREADS: "64"
+      INDEX_THREADS: "64"
+    volumes:
+      - search-data:/data
+
+  gateway:
+    build: ./gateway
+    mem_limit: 512m
+    cpus: 4
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=1024"
+    command: ["node", "server.js"]
+    ports:
+      - "8080:8080"
+
+volumes:
+  search-data:
